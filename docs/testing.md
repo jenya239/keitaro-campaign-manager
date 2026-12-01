@@ -18,7 +18,7 @@ Contract tests do not claim the live tracker was called. The README repeats that
 
 - M1 for `n = 1..7`, `r = 0`, `r = 1`, `r >= 2`.
 - Pinned shares, including two pins, a full pin, and a sum above 100.
-- Repeated allocation does not change the result. `creation_order` is unchanged.
+- The same input always produces the same shares. `creation_order` is unchanged. A second call on the output is not required to be a no-op, because the extra points change the pre-order.
 - Add, remove, bring back, pin, unpin, cancel, fetch.
 - Dirty and clean transitions.
 - The invariants in `state-machine.md`.

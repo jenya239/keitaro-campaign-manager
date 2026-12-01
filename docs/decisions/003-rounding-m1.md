@@ -28,7 +28,7 @@ Display order, used both for the screen and as the M1 order, is:
 
 `P < 0` raises `pinned_over_100` and does not change any share. `n = 0` leaves pinned shares as they are. Removed and disabled links are stored at share 0 when they are outside the pool, except that a disabled link keeps the share Keitaro reported (it is not a participant and it is not rewritten to 0).
 
-The function is pure. It does not read the clock, the database, or the network.
+The function is pure. It does not read the clock, the database, or the network. The same input always returns the same shares. Feeding the output back in can move the extra points, because those points change which rows count as last. Callers run it once per add, remove, or bring back, using the shares from before that change.
 
 ## Consequences
 

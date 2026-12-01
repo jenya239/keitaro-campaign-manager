@@ -32,7 +32,15 @@ def shares(links: list[ShareLink]) -> dict[int, int]:
     return {item.offer_id: item.share for item in allocate(links)}
 
 
+def _by_offer(links: list[ShareLink]) -> list[int]:
+    assigned = shares(links)
+    return [assigned[item.offer_id] for item in links]
+
+
 def test_equal_splits_for_one_to_five() -> None:
+    # Equal incoming shares, so pre-order is creation order and the extra
+    # points land on the last rows. Asserted in that order, not display order:
+    # display order would move the larger shares to the top.
     expected = {
         1: [100],
         2: [50, 50],
@@ -42,16 +50,16 @@ def test_equal_splits_for_one_to_five() -> None:
     }
     for count, want in expected.items():
         links = [link(index, 0) for index in range(1, count + 1)]
-        assert [item.share for item in display_order(allocate(links))] == want
+        assert _by_offer(links) == want
 
 
 def test_remainder_two_or_more_is_the_m1_decision() -> None:
     # n=6, P=100, r=4. Last four in pre-order receive +1. Not a recorded state.
     six = [link(index, 0) for index in range(1, 7)]
-    assert [item.share for item in display_order(allocate(six))] == [16, 16, 17, 17, 17, 17]
+    assert _by_offer(six) == [16, 16, 17, 17, 17, 17]
     # n=7, P=100, r=2.
     seven = [link(index, 0) for index in range(1, 8)]
-    assert [item.share for item in display_order(allocate(seven))] == [14, 14, 14, 14, 14, 15, 15]
+    assert _by_offer(seven) == [14, 14, 14, 14, 14, 15, 15]
 
 
 def test_remainder_goes_to_the_last_pre_change_display_rows() -> None:
