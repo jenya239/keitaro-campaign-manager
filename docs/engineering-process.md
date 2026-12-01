@@ -75,4 +75,12 @@ Left as they are:
 
 ## What was not verified
 
-The HTTP client was not pointed at a live Keitaro. `group_id` as a JSON number, the `offers` replace semantics of `PUT /streams/{id}`, the filter name `country`, and the action key `http` are marked unconfirmed in the mapping doc. Domain binding is sent as `domain_id` and is recorded as unconfirmed unless a read-back echoes it. The fake does not echo it.
+Real-Keitaro verification is pending. The HTTP client was not pointed at a live Keitaro, and `make smoke-real` has not been run against one. `group_id` as a JSON number, the `offers` replace semantics of `PUT /streams/{id}`, the filter name `country`, and the action key `http` are marked unconfirmed in the mapping doc. Domain binding is sent as `domain_id` and is recorded as unconfirmed unless a read-back echoes it. The fake does not echo it.
+
+## How did you use AI agents?
+
+Cursor cloud agents built this repository after the design documents. Allocation and stream reconciliation started from failing tests (`7dd6595` then `ee47793`, and `bd5228c` then `22c7a53`). Create, the editor, push, and the UI were written together with their tests. Later passes used review tools cloned outside the repo and not vendored: unslop-anything (`53e59eb`) for UI friction, axe-core in Playwright for serious and critical issues, mutmut on `backend/app/domain` (232 killed, 33 survived, 87.5%, not in CI), a Nielsen pass in `docs/ux-audit.md`, Anthropic webapp-testing (`e4bb5d`) against the running app, and a ux-audit checklist (`72753bb`) for forms, buttons, tables, modals, and UI states. The agents did not call a live Keitaro. Demo data is fictional. No secrets were committed. The research repository was not modified, and repository visibility was left as the owner set it.
+
+## What would you finish or improve?
+
+Real-Keitaro verification is pending. I would set `KEITARO_URL` and `KEITARO_API_KEY`, run `make smoke-real` (offers, domains, groups, sources), then one create with `SMOKE_CREATE=1`, `SMOKE_OFFER_ID`, and `CAMPAIGN_NAME_PREFIX` set to the required `test_<surname>_` prefix. I would record whether `group_id` as a number, offer replace on `PUT`, the filter name `country`, the action `http`, and `domain_id` on the campaign response match the mapping doc. The script does not delete that campaign. Still out of this MVP: manual share entry, click statistics, trend charts, offer preview, a local offer catalogue, and user accounts. The mutation score is 87.5% with equivalent survivors, and it is not a CI gate. Dark theme, 768 and 1920 widths, and 200% zoom were not checked. This work does not change the repository from private to public.

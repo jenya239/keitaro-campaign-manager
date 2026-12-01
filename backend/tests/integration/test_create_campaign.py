@@ -45,6 +45,33 @@ def _body(**overrides: object) -> dict[str, object]:
     return payload
 
 
+@pytest.fixture
+def prefixed_api(
+    database_url: str, engine: Engine
+) -> Iterator[tuple[TestClient, FakeKeitaroGateway]]:
+    application = create_app(
+        Settings(
+            database_url=database_url,
+            keitaro_mode="fake",
+            keitaro_api_key="",
+            seed_demo=False,
+            campaign_name_prefix="test_sample_",
+        )
+    )
+    gateway = FakeKeitaroGateway()
+    application.state.gateway = gateway
+    with TestClient(application) as client:
+        yield client, gateway
+    application.state.engine.dispose()
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE TABLE offer_links, stream_mirrors, sync_operations, "
+                "campaign_mirrors RESTART IDENTITY CASCADE"
+            )
+        )
+
+
 def test_create_validation(api: tuple[TestClient, FakeKeitaroGateway], engine: Engine) -> None:
     client, gateway = api
     assert client.post("/api/campaigns", json=_body(name="  ")).status_code == 422
@@ -57,6 +84,34 @@ def test_create_validation(api: tuple[TestClient, FakeKeitaroGateway], engine: E
     assert operations == 0
     assert gateway.calls == []
     assert client.get("/api/campaigns").json() == []
+
+
+def test_name_prefix_is_applied_once(
+    prefixed_api: tuple[TestClient, FakeKeitaroGateway], engine: Engine
+) -> None:
+    client, gateway = prefixed_api
+    blank = client.post("/api/campaigns", json=_body(name="  "))
+    assert blank.status_code == 422
+    created = client.post(
+        "/api/campaigns",
+        json=_body(name="campaign1"),
+        headers={"Idempotency-Key": "prefixed"},
+    )
+    assert created.status_code == 201
+    assert created.json()["campaign"]["name"] == "test_sample_campaign1"
+    already = client.post(
+        "/api/campaigns",
+        json=_body(name="test_sample_campaign2"),
+        headers={"Idempotency-Key": "already-prefixed"},
+    )
+    assert already.status_code == 201
+    assert already.json()["campaign"]["name"] == "test_sample_campaign2"
+    assert gateway.call_count("POST", "/campaigns") == 2
+    with engine.connect() as connection:
+        names = connection.execute(
+            text("select name from campaign_mirrors order by name")
+        ).scalars()
+    assert list(names) == ["test_sample_campaign1", "test_sample_campaign2"]
 
 
 def test_missing_offer_creates_nothing(

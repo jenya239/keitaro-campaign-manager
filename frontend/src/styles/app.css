@@ -251,6 +251,23 @@ label {
   font-weight: 600;
 }
 
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.name-line input {
+  flex: 1;
+  min-width: 0;
+}
+
+.prefix-mark {
+  font-weight: 600;
+  color: #0b5552;
+  white-space: nowrap;
+}
+
 input {
   border: 1px solid #d5cec2;
   border-radius: 10px;

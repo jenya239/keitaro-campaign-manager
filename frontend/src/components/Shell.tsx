@@ -63,6 +63,11 @@ export function Shell({ children }: { children: ReactNode }) {
           backend, or switch KEITARO_MODE to fake.
         </p>
       ) : null}
+      {health?.campaign_name_prefix ? (
+        <p className="banner info" role="status">
+          New campaigns are named with the prefix {health.campaign_name_prefix}.
+        </p>
+      ) : null}
       {children}
     </div>
   );

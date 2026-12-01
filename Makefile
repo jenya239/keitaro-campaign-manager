@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-unit test-integration e2e mutation up down
+.PHONY: install lint format typecheck test test-unit test-integration e2e mutation smoke-real up down
 
 export DATABASE_URL ?= postgresql+psycopg://app:app@localhost:5432/campaigns_test
 
@@ -31,6 +31,9 @@ e2e:
 
 mutation:
 	cd backend && python -m mutmut run --test-time-multiplier 8
+
+smoke-real:
+	cd backend && PYTHONPATH=. $${PYTHON:-python3} scripts/smoke_real.py
 
 up:
 	docker compose up --build

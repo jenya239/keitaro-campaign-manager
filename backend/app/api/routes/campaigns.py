@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.deps import get_settings
 from app.api.present import campaign_list, campaign_view, operation_view
 from app.api.schemas import CreateCampaignBody, OpenCampaignBody
+from app.config import Settings
 from app.integrations.keitaro.protocol import KeitaroGateway
 from app.services.create_campaign import CreateCampaignService, CreateCommand, CreateResult
 from app.services.errors import ServiceError
@@ -36,8 +38,13 @@ def get_reconcile_service(
 def get_create_service(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
     gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> CreateCampaignService:
-    return CreateCampaignService(sessions, gateway)
+    return CreateCampaignService(
+        sessions,
+        gateway,
+        name_prefix=settings.campaign_name_prefix,
+    )
 
 
 @router.get("/api/campaigns")
