@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.health import router as health_router
 from app.config import Settings, load_settings
+from app.integrations.keitaro.factory import build_gateway
 from app.logging_config import configure_logging
 
 
@@ -17,6 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type", "Idempotency-Key"],
     )
     app.state.settings = current
+    app.state.gateway = build_gateway(current)
     app.include_router(health_router)
     return app
 
