@@ -1,6 +1,10 @@
 from pydantic import BaseModel, Field
 
 
+class AddOfferBody(BaseModel):
+    offer_id: int = Field(gt=0)
+
+
 class OpenCampaignBody(BaseModel):
     keitaro_campaign_id: int = Field(gt=0)
 

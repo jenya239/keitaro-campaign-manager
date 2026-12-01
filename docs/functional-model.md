@@ -56,6 +56,7 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 
 ## Search offers
 
+- **HTTP.** `GET /api/offers?q=&stream_id=`.
 - **Inputs.** Query string `q`, optional stream id.
 - **Preconditions.** None.
 - **Validation.** `q` is trimmed. Length 0 returns an empty list. Length greater than 64 is rejected.
@@ -68,42 +69,46 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 
 ## Add offer
 
+- **HTTP.** `POST /api/streams/{id}/offers`.
 - **Inputs.** Stream id, offer id.
 - **Preconditions.** Stream schema is `landings`. The stream's campaign is `ready` or `partial` with a remote stream id.
 - **Validation.** Offer id exists in Keitaro (`GET /offers/{id}` when the name is not already cached on the stream).
 - **Local change.** Active duplicate → no write, 409. Removed duplicate → bring back. Otherwise append `pending_add` at share 0, unpinned, next `creation_order`, then M1. One database transaction.
 - **Keitaro effect.** None, apart from the offer read when the name is unknown.
-- **Result.** `200` stream, dirty.
+- **Result.** `200` campaign. The stream is dirty.
 - **Errors.** Redirect stream → 409 `not_editable`. Unknown offer → 404. `pinned_over_100` → 422, no write.
 - **Repeat.** A second add of the same active offer is 409 and does not redistribute again.
 - **Tests.** ED-05, replay VR-02 and VR-04.
 
 ## Remove
 
+- **HTTP.** `POST /api/streams/{id}/links/{link_id}/remove`.
 - **Inputs.** Link id.
 - **Preconditions.** The link belongs to the stream.
 - **Validation.** Status is active. Disabled links are refused.
 - **Local change.** A `pending_add` row is deleted. Any other active row becomes `removed`, share 0, sync `removed_local` (or returns to the snapshot's removed sync state if this undoes a bring back). Then M1. One transaction.
 - **Keitaro effect.** None.
-- **Result.** `200` stream.
+- **Result.** `200` campaign.
 - **Errors.** Already removed → `200` with the same shares (no second redistribution). Disabled → 409. `pinned_over_100` → 422, no write.
 - **Repeat.** Idempotent once removed.
 - **Tests.** ED-06, replay VR-06.
 
 ## Bring back
 
+- **HTTP.** `POST /api/streams/{id}/links/{link_id}/bring-back`.
 - **Inputs.** Link id.
 - **Preconditions.** Status is removed.
 - **Validation.** Not disabled.
 - **Local change.** Status `active`. Sync is `pending_restore` when the snapshot says the remote link is gone, otherwise `synced`. Then M1.
 - **Keitaro effect.** None.
-- **Result.** `200` stream, dirty, unless the result equals the snapshot.
+- **Result.** `200` campaign, dirty, unless the result equals the snapshot.
 - **Errors.** Already active → `200` unchanged. `pinned_over_100` → 422, no write.
 - **Repeat.** Idempotent while active.
 - **Tests.** ED-07, replay VR-08 and VR-12.
 
 ## Pin
 
+- **HTTP.** `POST /api/streams/{id}/links/{link_id}/pin`.
 - **Inputs.** Link id.
 - **Preconditions.** Status is active.
 - **Validation.** None beyond that.
@@ -116,6 +121,7 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 
 ## Unpin
 
+- **HTTP.** `POST /api/streams/{id}/links/{link_id}/unpin`.
 - **Inputs.** Link id.
 - **Preconditions.** Status is active and pinned.
 - **Local change.** `pinned = false` on the row and the snapshot. Shares unchanged.
