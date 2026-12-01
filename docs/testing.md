@@ -53,18 +53,20 @@ The run of the seven Playwright tests on 1 December 2026 reported no serious or 
 
 `make mutation` runs mutmut 2.5.1 on `backend/app/domain` only. The extra is `pip install -e "./backend[dev,mutation]"`, and `python` on `PATH` has to be that environment. The runner is `backend/scripts/mutmut_pytest.py`. It runs `tests/unit` and `tests/replay`, and it exits 1 for any pytest failure. mutmut treats only exit code 1 as a killed mutant; a mutant that breaks collection makes pytest exit 2 or 4, which would otherwise be counted as a survivor. The make target passes `--test-time-multiplier 8` so a killed mutant that is merely slower than the default 2× baseline is not labeled suspicious.
 
-It is not a CI job. One run executes the unit and replay suites once per mutant. The run below was 265 mutants.
+It is not a CI job. One run executes the unit and replay suites once per mutant. The run below was 271 mutants, after `apply_name_prefix` was added.
 
-Result of `python -m mutmut run --test-time-multiplier 8` after the tests added for this pass:
+Result of `python -m mutmut run --test-time-multiplier 8` on 1 December 2026, from a clean checkout of main plus the blank-name unit test:
 
 | Result | Count |
 |---|---|
-| Killed | 232 |
+| Killed | 238 |
 | Survived | 33 |
 | Timeout | 0 |
 | Suspicious | 0 |
 
-232 / 265 is 87.5%. mutmut exited 2 because survivors remain. The cache and `mutants/` are gitignored.
+238 / 271 is 87.8%. mutmut exited 2 because survivors remain. The cache and `mutants/` are gitignored.
+
+One survivor in that function was not equivalent. Rewriting `not trimmed or not marker` as `not trimmed and not marker` makes a blank name plus a prefix return the prefix alone. `test_blank_name_stays_blank_when_a_prefix_is_set` kills it. The integration create test already rejected that body with 422. mutmut does not run the integration suite, so the unit test is what the mutation run sees.
 
 The tests added for mutants that changed behaviour cover: a pinned sum of exactly 101, display order when a removed offer has a higher share than an active one, `is_dirty`, fingerprint ordering by offer id, the first creation order on an empty stream, both gone-remote sync states on bring back, a disabled offer, a duplicate local offer id (the later offers must stay), a disabled push response, and offers that appear only in the push response.
 
