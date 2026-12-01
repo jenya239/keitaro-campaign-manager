@@ -1,0 +1,71 @@
+# Deployment
+
+## Compose
+
+From a clean checkout:
+
+```bash
+docker compose up --build
+```
+
+This starts Postgres 16, the API on port 8000, and nginx on port 8080. nginx serves the built UI and proxies `/api/` to the API. The API container runs `alembic upgrade head` before uvicorn. `KEITARO_MODE=fake` and `SEED_DEMO=true`, so http://localhost:8080 opens in demo mode with campaign 510 available.
+
+The frontend waits until `GET /api/health` succeeds. The first request can still be slow while pip and the image build finish; that is the build, not a missing migration.
+
+Stop with `docker compose down`. The database volume `pgdata` is kept. `docker compose down -v` deletes it.
+
+## Without Docker
+
+Requirements: Python 3.12, Node 22, Postgres 16.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e "./backend[dev]"
+createdb campaigns    # role and password must match DATABASE_URL
+cp .env.example .env
+.venv/bin/alembic -c backend/alembic.ini upgrade head
+```
+
+Run the API from `backend/` so the package imports resolve:
+
+```bash
+set -a && source .env && set +a
+cd backend && ../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In another shell:
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+The Vite server proxies `/api` to port 8000. Open http://127.0.0.1:5173.
+
+## Tests
+
+Export `DATABASE_URL` to a database the role can create tables in. Integration tests truncate the mirror tables.
+
+```bash
+make lint
+make typecheck
+make test
+```
+
+Playwright needs the backend package on `python3` (or set `PYTHON`) and Chromium:
+
+```bash
+cd frontend && npx playwright install chromium
+PYTHON=.venv/bin/python DATABASE_URL=postgresql+psycopg://app:app@localhost:5432/campaigns make e2e
+```
+
+The browser suite truncates the mirror at startup. Do not point it at a database you need to keep.
+
+## Real tracker
+
+Put `KEITARO_MODE`, `KEITARO_URL`, and `KEITARO_API_KEY` in the backend environment. Leave `SEED_DEMO` false. Do not put the key in the frontend image or in git. `.env` is gitignored. `.env.example` has empty secrets.
+
+Contract tests do not call the URL you configure. A live run is a manual check, and this repository does not record one.
+
+## What is not deployed
+
+There is no worker, cache, or second service. One API process and Postgres are the deployment.
