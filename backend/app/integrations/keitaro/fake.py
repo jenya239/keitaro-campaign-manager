@@ -32,6 +32,8 @@ class _Fault:
     path_contains: str
     status_code: int
     times: int
+    skip: int = 0
+    seen: int = 0
 
 
 @dataclass
@@ -80,7 +82,13 @@ class FakeKeitaroGateway:
             self._seed()
 
     def arm_fault(
-        self, *, method: str, path_contains: str, status_code: int, times: int = 1
+        self,
+        *,
+        method: str,
+        path_contains: str,
+        status_code: int,
+        times: int = 1,
+        skip: int = 0,
     ) -> None:
         with self._lock:
             self._faults.append(
@@ -89,6 +97,7 @@ class FakeKeitaroGateway:
                     path_contains=path_contains,
                     status_code=status_code,
                     times=times,
+                    skip=skip,
                 )
             )
 
@@ -250,12 +259,13 @@ class FakeKeitaroGateway:
         with self._lock:
             self.calls.append((method, path))
             for fault in self._faults:
-                if fault.times <= 0:
+                if fault.times <= 0 or fault.method != method or fault.path_contains not in path:
                     continue
-                if fault.method == method and fault.path_contains in path:
-                    fault.times -= 1
-                    self._raise_fault(fault.status_code, path)
-                    return
+                if fault.seen < fault.skip:
+                    fault.seen += 1
+                    continue
+                fault.times -= 1
+                self._raise_fault(fault.status_code, path)
 
     def _raise_fault(self, status_code: int, path: str) -> None:
         if status_code == 404:

@@ -11,9 +11,9 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 - **Validation.** Name is 1–200 characters after trim. `geo` is an ISO alpha-2 code we recognise. `offer_id` is a positive integer. Optional ids are positive integers.
 - **Local change.** Insert `SyncOperation`. As steps succeed, upsert `CampaignMirror` (`partial`, then `ready`) and `StreamMirror` rows, and one `OfferLink` at share 100 on the default stream.
 - **Keitaro effect.** `GET /offers/{id}`, `GET /domains`, `GET /groups`, `GET /traffic_sources`, `GET /stream_filters`, `GET /streams_actions`, then `POST /campaigns`, `POST /streams` (forced), `POST /streams` (default), then `GET /campaigns/{id}` and `GET /campaigns/{id}/streams`. No domain update.
-- **Result.** `201` with the campaign and the operation when verify passes.
-- **Errors.** Unknown offer, empty catalogues, missing filter or action: operation `failed`, no campaign, HTTP 422. Tracker 5xx or timeout after a create: operation `failed`, mirror `partial` if the campaign exists, HTTP 502. Verify mismatch: `needs_attention`, HTTP 502. No automatic delete.
-- **Repeat.** The same idempotency key returns the existing operation and does not start a second one. Resume is a different call.
+- **Result.** `201` with `operation`, `campaign`, and `error: null` when this request inserted the operation and verify passes. Validation failures never insert an operation.
+- **Errors.** Unknown offer: operation `failed`, no campaign, HTTP 404 `not_found` (the architecture error table; a remote 404 uses the same code). Empty catalogues or a missing filter or action: operation `failed`, no campaign, HTTP 422. Tracker 5xx or timeout after a create: operation `failed`, mirror `partial` if the campaign exists, HTTP 502. Verify mismatch: `needs_attention`, HTTP 502. No automatic delete. Failures that already have an operation include that operation in the body so it can be resumed.
+- **Repeat.** The same idempotency key returns the stored operation and does not call Keitaro again, including when the stored operation failed. Resume is a different call. A completed replay is HTTP 200.
 - **Tests.** CC-01 through CC-10.
 
 ## Resume create
@@ -23,7 +23,7 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 - **Validation.** The payload stored on the operation is the one that runs. The caller cannot swap the offer id.
 - **Local change.** Failed steps reset to pending and run. Succeeded steps are kept.
 - **Keitaro effect.** Only the remaining steps. Adoption rules are in ADR 005.
-- **Result.** The same body as create.
+- **Result.** The same body as create. A resume that finishes successfully is HTTP 200, because the operation already existed.
 - **Errors.** Same catalogue as create.
 - **Repeat.** A second resume after success is a no-op.
 - **Tests.** `test_partial_failure_resume_no_duplicates`.
