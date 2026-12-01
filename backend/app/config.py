@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
     log_level: str = "INFO"
     keitaro_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    seed_demo: bool = False
 
     @property
     def cors_origin_list(self) -> list[str]:

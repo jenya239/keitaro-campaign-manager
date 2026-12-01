@@ -33,8 +33,9 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 - **Inputs.** Keitaro campaign id.
 - **Preconditions.** The id exists in the tracker.
 - **Validation.** Positive integer.
-- **Local change.** If a mirror already has that remote id, return it. Otherwise insert a mirror and run fetch.
-- **Keitaro effect.** `GET /campaigns/{id}` and `GET /campaigns/{id}/streams`, then one `GET /offers/{id}` per distinct offer id so the row has a name.
+- **HTTP.** `POST /api/campaigns/open` with `keitaro_campaign_id`.
+- **Local change.** If a ready mirror already has that remote id, return it. Otherwise insert a `partial` mirror after the campaign read succeeds, then run fetch. A `partial` mirror is fetched again. `geo` and `seed_offer_id` stay null. `domain_id` is set only when the campaign response echoes it.
+- **Keitaro effect.** `GET /campaigns/{id}` and, when a fetch runs, the fetch reads above. A ready mirror is returned with no tracker call.
 - **Result.** `200` campaign with streams.
 - **Errors.** Remote 404 → 404. Remote 5xx → 502. Nothing is inserted if the campaign GET fails.
 - **Repeat.** Returns the same mirror.
@@ -45,9 +46,10 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 - **Inputs.** Local campaign id.
 - **Preconditions.** The mirror has a remote campaign id. No stream is dirty.
 - **Validation.** Campaign exists locally.
-- **Local change.** For each remote stream, upsert a `StreamMirror` by remote stream id. Match links by offer id (ED-04). New offers are appended. Missing offers become `removed` at share 0 with sync `removed_remote`, keeping `creation_order` and pin. Shares are copied. Disabled links are stored as disabled with the remote share. The snapshot and the fingerprint are replaced. Dirty becomes false. No redistribution.
-- **Keitaro effect.** Read campaign streams and offer names. No write.
-- **Result.** `200` streams.
+- **HTTP.** `POST /api/campaigns/{id}/fetch`.
+- **Local change.** For each remote stream, upsert a `StreamMirror` by remote stream id. A local stream whose remote id is absent is deleted. Match links by offer id (ED-04). New offers are appended in the order of the offers array. Missing offers become `removed` at share 0 with sync `removed_remote`, keeping `creation_order` and pin, and clearing `keitaro_link_id`. Shares are copied. `state: active` is stored as active. Any other remote state, including `disabled`, is stored as disabled with the remote share so it stays out of the share pool. A missing offer name keeps the previous name. The snapshot and the fingerprint are replaced. Dirty becomes false. No redistribution. Campaign name, group, and source are refreshed from the campaign read. `geo` and `seed_offer_id` are left as they were.
+- **Keitaro effect.** `GET /campaigns/{id}`, `GET /campaigns/{id}/streams`, and one `GET /offers/{id}` per distinct offer id. No write.
+- **Result.** `200` campaign with streams.
 - **Errors.** Any dirty stream → 409 `dirty`. Remote failure → 502, local rows unchanged.
 - **Repeat.** A second fetch with the same remote state writes the same rows.
 - **Tests.** ED-01, ED-02, ED-03, ED-04, ED-17.

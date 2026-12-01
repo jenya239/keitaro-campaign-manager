@@ -11,6 +11,7 @@ from app.integrations.keitaro.errors import KeitaroError
 from app.integrations.keitaro.factory import build_gateway
 from app.logging_config import configure_logging
 from app.services.errors import ServiceError
+from app.services.reconcile import ReconcileService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -44,6 +45,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(campaigns_router)
+    if current.seed_demo and current.keitaro_mode.strip().lower() == "fake":
+        ReconcileService(app.state.sessions, app.state.gateway).open_existing(510)
     return app
 
 

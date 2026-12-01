@@ -6,10 +6,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.present import campaign_list, campaign_view, operation_view
-from app.api.schemas import CreateCampaignBody
+from app.api.schemas import CreateCampaignBody, OpenCampaignBody
 from app.integrations.keitaro.protocol import KeitaroGateway
 from app.services.create_campaign import CreateCampaignService, CreateCommand, CreateResult
 from app.services.errors import ServiceError
+from app.services.reconcile import ReconcileService
 
 router = APIRouter(tags=["campaigns"])
 
@@ -25,6 +26,13 @@ def get_gateway(request: Request) -> KeitaroGateway:
     return cast(KeitaroGateway, request.app.state.gateway)
 
 
+def get_reconcile_service(
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+    gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
+) -> ReconcileService:
+    return ReconcileService(sessions, gateway)
+
+
 def get_create_service(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
     gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
@@ -37,6 +45,32 @@ def list_campaigns(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
 ) -> list[dict[str, object]]:
     return campaign_list(sessions)
+
+
+@router.post("/api/campaigns/open")
+def open_campaign(
+    body: OpenCampaignBody,
+    service: Annotated[ReconcileService, Depends(get_reconcile_service)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> JSONResponse:
+    campaign_id = service.open_existing(body.keitaro_campaign_id)
+    campaign = campaign_view(sessions, campaign_id)
+    if campaign is None:
+        return _error("not_found", "Campaign was not found.", 404)
+    return JSONResponse(status_code=200, content=campaign)
+
+
+@router.post("/api/campaigns/{campaign_id}/fetch")
+def fetch_campaign(
+    campaign_id: uuid.UUID,
+    service: Annotated[ReconcileService, Depends(get_reconcile_service)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> JSONResponse:
+    service.fetch(campaign_id)
+    campaign = campaign_view(sessions, campaign_id)
+    if campaign is None:
+        return _error("not_found", "Campaign was not found.", 404)
+    return JSONResponse(status_code=200, content=campaign)
 
 
 @router.get("/api/campaigns/{campaign_id}")
@@ -116,4 +150,7 @@ def service_error_body(sessions: sessionmaker[Session], error: ServiceError) -> 
         if view is not None:
             body["operation"] = view["operation"]
             body["campaign"] = view["campaign"]
+    campaign_id = error.details.get("campaign_id")
+    if isinstance(campaign_id, str) and "campaign" not in body:
+        body["campaign"] = campaign_view(sessions, uuid.UUID(campaign_id))
     return body

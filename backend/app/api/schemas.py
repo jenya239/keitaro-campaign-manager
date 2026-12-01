@@ -1,6 +1,10 @@
 from pydantic import BaseModel, Field
 
 
+class OpenCampaignBody(BaseModel):
+    keitaro_campaign_id: int = Field(gt=0)
+
+
 class CreateCampaignBody(BaseModel):
     name: str = Field(max_length=200)
     geo: str

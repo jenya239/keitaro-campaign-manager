@@ -33,7 +33,7 @@ Four tables. Names and types are the ones the migration creates. Timestamps are 
 | action_type | varchar(64) | |
 | action_payload | text | Redirect URL or empty. |
 | role | varchar(32) | `filtered_redirect`, `fallback_offer`, or `imported`. |
-| filters | jsonb | The filters we created. Empty for imported streams whose filters we do not edit. |
+| filters | jsonb | Copied from the stream on create and on fetch so the editor can show them. Fetch does not edit filters in Keitaro. |
 | snapshot | jsonb | Array of link objects. The last confirmed copy. |
 | remote_fingerprint | varchar(64) | SHA-256 of the canonical remote offer list. |
 | created_at, updated_at | timestamptz | |

@@ -37,7 +37,7 @@ Step order:
 7. `verify`
 8. `persist_mirror`
 
-`persist_mirror` writes the fallback offer link and marks the campaign `ready`. Earlier steps already stored the campaign and stream ids so a crash still has a partial mirror.
+`persist_mirror` marks the campaign `ready`. The fallback offer link is written when `create_fallback_stream` succeeds. Earlier steps already stored the campaign and stream ids so a crash still has a partial mirror.
 
 A step is `pending`, `succeeded`, or `failed`. The runner does not start a later step after a failure. Resume skips `succeeded` steps.
 

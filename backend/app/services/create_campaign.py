@@ -16,12 +16,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.domain.fingerprint import remote_fingerprint
 from app.domain.geo import is_geo, normalize_geo
-from app.integrations.keitaro.errors import (
-    KeitaroError,
-    KeitaroNotConfigured,
-    KeitaroNotFound,
-    KeitaroRejected,
-)
+from app.integrations.keitaro.errors import KeitaroError, KeitaroNotFound
 from app.integrations.keitaro.models import (
     CampaignWrite,
     FilterWrite,
@@ -31,7 +26,7 @@ from app.integrations.keitaro.models import (
 )
 from app.integrations.keitaro.protocol import KeitaroGateway
 from app.persistence.orm import CampaignMirror, OfferLink, StreamMirror, SyncOperation
-from app.services.errors import ServiceError
+from app.services.errors import ServiceError, translate_keitaro
 
 GOOGLE = "https://www.google.com/"
 STEPS = (
@@ -147,7 +142,7 @@ class CreateCampaignService:
                 exc.details = {**exc.details, "operation_id": str(operation_id)}
                 raise
             except KeitaroError as exc:
-                mapped = _translate(exc)
+                mapped = translate_keitaro(exc)
                 mapped.details = {"operation_id": str(operation_id)}
                 self._fail(operation_id, name, mapped)
                 raise mapped from exc
@@ -488,16 +483,6 @@ class CreateCampaignService:
                     return 422
                 return 502
             return 200
-
-
-def _translate(exc: KeitaroError) -> ServiceError:
-    if isinstance(exc, KeitaroNotFound):
-        return ServiceError("not_found", str(exc), 404)
-    if isinstance(exc, KeitaroNotConfigured):
-        return ServiceError(exc.code, str(exc), 503)
-    if isinstance(exc, KeitaroRejected):
-        return ServiceError("keitaro_rejected", str(exc), 502)
-    return ServiceError("keitaro_unavailable", str(exc), 502)
 
 
 class _HasId(Protocol):

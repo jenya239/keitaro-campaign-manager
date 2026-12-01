@@ -18,7 +18,12 @@ pytestmark = pytest.mark.usefixtures("engine")
 @pytest.fixture
 def api(database_url: str, engine: Engine) -> Iterator[tuple[TestClient, FakeKeitaroGateway]]:
     application = create_app(
-        Settings(database_url=database_url, keitaro_mode="fake", keitaro_api_key="")
+        Settings(
+            database_url=database_url,
+            keitaro_mode="fake",
+            keitaro_api_key="",
+            seed_demo=False,
+        )
     )
     gateway = FakeKeitaroGateway()
     application.state.gateway = gateway
