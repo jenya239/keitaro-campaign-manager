@@ -215,7 +215,7 @@ export function StreamEditor() {
         : `Domain ${campaign.domain_id} was sent. Keitaro did not confirm it, so the binding is unconfirmed.`;
 
   return (
-    <section>
+    <section aria-busy={busy}>
       <div className="panel campaign-head">
         <div>
           <p className="kicker">
@@ -245,6 +245,7 @@ export function StreamEditor() {
           {dirty ? (
             <p className="hint">Fetch waits until you push or cancel. It will not discard a draft.</p>
           ) : null}
+          {busy ? <p role="status">Working…</p> : null}
         </div>
       </div>
 
@@ -487,6 +488,7 @@ function OfferStream({
           <p className="muted">No matching offers that are not already on this stream.</p>
         ) : null}
         {hits.length === 1 ? <p className="hint">Enter adds this offer.</p> : null}
+        {hits.length > 1 ? <p className="hint">Choose Add on a result. Enter will not guess.</p> : null}
         {hits.length > 0 ? (
           <ul className="hits">
             {hits.map((hit) => (

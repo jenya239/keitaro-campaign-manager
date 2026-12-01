@@ -46,6 +46,7 @@ export function CreateCampaign() {
   const [fields, setFields] = useState<Fields>(empty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
 
   function update(name: keyof Fields, value: string) {
@@ -55,17 +56,21 @@ export function CreateCampaign() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setErrorField(null);
     const offerId = Number(fields.offerId);
     if (!fields.name.trim()) {
       setError("Campaign name is required.");
+      setErrorField("name");
       return;
     }
     if (!/^[A-Za-z]{2}$/.test(fields.geo.trim())) {
       setError("GEO must be two letters, for example AU.");
+      setErrorField("geo");
       return;
     }
     if (!Number.isInteger(offerId) || offerId <= 0) {
       setError("Offer id must be a positive integer.");
+      setErrorField("offer");
       return;
     }
     let domainId: number | undefined;
@@ -77,6 +82,7 @@ export function CreateCampaign() {
       sourceId = optionalId(fields.sourceId, "Traffic source id");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Check the optional ids.");
+      setErrorField("optional");
       return;
     }
     setBusy(true);
@@ -144,7 +150,7 @@ export function CreateCampaign() {
         fallback stream that sends the rest of the traffic to the offer.
       </p>
       {error ? (
-        <p className="banner error" role="alert">
+        <p id="create-error" className="banner error" role="alert">
           {error}
         </p>
       ) : null}
@@ -172,6 +178,8 @@ export function CreateCampaign() {
           Name
           <input
             id="name"
+            aria-invalid={errorField === "name"}
+            aria-describedby={errorField === "name" ? "create-error" : undefined}
             value={fields.name}
             onChange={(event) => update("name", event.target.value)}
             maxLength={200}
@@ -183,6 +191,8 @@ export function CreateCampaign() {
             Country GEO
             <input
               id="geo"
+              aria-invalid={errorField === "geo"}
+              aria-describedby={errorField === "geo" ? "create-error" : undefined}
               value={fields.geo}
               onChange={(event) => update("geo", event.target.value.toUpperCase())}
               maxLength={2}
@@ -193,6 +203,8 @@ export function CreateCampaign() {
             Offer id
             <input
               id="offer"
+              aria-invalid={errorField === "offer"}
+              aria-describedby={errorField === "offer" ? "create-error" : undefined}
               inputMode="numeric"
               value={fields.offerId}
               onChange={(event) => update("offerId", event.target.value)}
@@ -205,6 +217,8 @@ export function CreateCampaign() {
             Domain id
             <input
               id="domain"
+              aria-invalid={errorField === "optional"}
+              aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"
               value={fields.domainId}
               onChange={(event) => update("domainId", event.target.value)}
@@ -215,6 +229,8 @@ export function CreateCampaign() {
             Group id
             <input
               id="group"
+              aria-invalid={errorField === "optional"}
+              aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"
               value={fields.groupId}
               onChange={(event) => update("groupId", event.target.value)}
@@ -225,6 +241,8 @@ export function CreateCampaign() {
             Traffic source id
             <input
               id="source"
+              aria-invalid={errorField === "optional"}
+              aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"
               value={fields.sourceId}
               onChange={(event) => update("sourceId", event.target.value)}

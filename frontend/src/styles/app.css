@@ -218,6 +218,11 @@ input {
   color: inherit;
 }
 
+input::placeholder {
+  color: #5c6570;
+  opacity: 1;
+}
+
 .split {
   display: grid;
   grid-template-columns: 120px 1fr;

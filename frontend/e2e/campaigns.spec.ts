@@ -1,10 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { expectAccessible } from "./a11y";
+
 test.describe.configure({ mode: "serial" });
 
 test("shows an empty mirror, then opens the seeded demo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("No campaigns are mirrored yet.")).toBeVisible();
+  await expectAccessible(page);
 
   await page.getByLabel("Open a tracker campaign").fill("510");
   await page.getByRole("button", { name: "Open" }).click();
@@ -18,12 +21,15 @@ test("shows an empty mirror, then opens the seeded demo", async ({ page }) => {
   await expect(page.getByText("Paper Lantern")).toBeVisible();
   await expect(page.getByText("Active shares sum to 100.")).toBeVisible();
   await expect(page.getByText("Saved").first()).toBeVisible();
+  await expectAccessible(page);
 
   await page.screenshot({ path: "../demo/editor.png", fullPage: true });
 });
 
 test("creates a campaign with a filtered redirect and a fallback offer", async ({ page }) => {
   await page.goto("/campaigns/new");
+  await expect(page.getByRole("heading", { name: "Create campaign" })).toBeVisible();
+  await expectAccessible(page);
   await page.getByLabel("Name").fill("South quay");
   await page.getByLabel("Country GEO").fill("AU");
   await page.getByLabel("Offer id").fill("101");

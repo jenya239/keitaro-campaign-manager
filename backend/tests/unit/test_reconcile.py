@@ -108,6 +108,42 @@ def test_duplicate_remote_offer_id_keeps_the_first() -> None:
     assert result[0].keitaro_link_id == 1
 
 
+def test_duplicate_local_offer_does_not_drop_the_rest() -> None:
+    local = [_local(101, 50, 1), _local(101, 40, 2), _local(102, 50, 3)]
+    remote = [
+        RemoteOffer(link_id=1, offer_id=101, share=50, state="active"),
+        RemoteOffer(link_id=3, offer_id=102, share=50, state="active"),
+    ]
+    result = reconcile_links(local, remote, {})
+    assert [(item.offer_id, item.creation_order, item.name) for item in result] == [
+        (101, 1, "Offer 101"),
+        (102, 3, "Offer 102"),
+    ]
+
+
+def test_missing_offer_uses_the_fetched_name() -> None:
+    local = [_local(101, 25, 1)]
+    result = reconcile_links(local, [], {101: "Fetched name"})
+    assert result[0].name == "Fetched name"
+    assert result[0].status == "removed"
+
+
+def test_new_offers_on_an_empty_stream_start_at_order_one() -> None:
+    remote = [
+        RemoteOffer(link_id=1, offer_id=105, share=60, state="active"),
+        RemoteOffer(link_id=9, offer_id=105, share=1, state="active"),
+        RemoteOffer(link_id=2, offer_id=106, share=40, state="paused"),
+    ]
+    result = reconcile_links([], remote, {})
+    assert [
+        (item.offer_id, item.creation_order, item.status, item.sync_state, item.name, item.pinned)
+        for item in result
+    ] == [
+        (105, 1, "active", "synced", "", False),
+        (106, 2, "disabled", "disabled_remote", "", False),
+    ]
+
+
 def test_unknown_remote_state_is_not_treated_as_active() -> None:
     remote = [RemoteOffer(link_id=1, offer_id=101, share=15, state="paused")]
     result = reconcile_links([], remote, {})

@@ -82,6 +82,7 @@ def test_pin_of_removed_is_rejected() -> None:
     with pytest.raises(EditError) as raised:
         pin(links, links, 101)
     assert raised.value.code == "not_editable"
+    assert "active" in str(raised.value)
 
 
 def test_pinned_over_100_does_not_change_shares() -> None:
@@ -95,11 +96,51 @@ def test_pinned_over_100_does_not_change_shares() -> None:
     assert _shares(links) == {101: 60, 102: 50}
 
 
+def test_first_offer_on_an_empty_stream_starts_at_creation_order_one() -> None:
+    added = add_offer([], [], offer_id=101, name="A")
+    assert len(added) == 1
+    assert added[0].creation_order == 1
+    assert added[0].share == 100
+    assert added[0].sync_state == "pending_add"
+    assert added[0].keitaro_link_id is None
+
+
+def test_disabled_offer_cannot_be_removed_or_brought_back() -> None:
+    links = [_link(101, 10, 1, status="disabled", sync_state="disabled_remote")]
+    with pytest.raises(EditError) as raised:
+        remove_offer(links, links, 101)
+    assert raised.value.code == "not_editable"
+    assert "disabled" in str(raised.value)
+    with pytest.raises(EditError) as raised:
+        bring_back(links, links, 101)
+    assert raised.value.code == "not_editable"
+    assert "removed" in str(raised.value)
+
+
+def test_missing_offer_is_not_found() -> None:
+    with pytest.raises(EditError) as raised:
+        remove_offer([], [], 101)
+    assert raised.value.code == "not_found"
+    assert "not found" in str(raised.value)
+
+
+def test_bring_back_of_a_gone_remote_offer_is_pending_restore() -> None:
+    for sync_state in ("removed_remote", "removed_synced"):
+        snapshot = [_link(101, 0, 1, status="removed", sync_state=sync_state)]
+        restored = bring_back(snapshot, snapshot, 101)
+        assert _find(restored, 101).status == "active"
+        assert _find(restored, 101).sync_state == "pending_restore"
+        undone = remove_offer(restored, snapshot, 101)
+        assert _find(undone, 101).status == "removed"
+        assert _find(undone, 101).sync_state == sync_state
+
+
 def test_duplicate_active_offer_is_rejected() -> None:
     links = [_link(101, 100, 1)]
     with pytest.raises(EditError) as raised:
         add_offer(links, links, offer_id=101, name="A")
     assert raised.value.code == "duplicate_offer"
+    assert "already" in str(raised.value)
 
 
 def test_search_matches_id_or_name_and_caps_results() -> None:

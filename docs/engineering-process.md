@@ -42,6 +42,12 @@ The task walk found snags the detector did not. Enter in the offer search did no
 
 Not profiled. No separate reviewer was given the after screenshots. Playwright was re-run, including a new check that Enter adds the only search match. The editor was opened at 375 and 1280 pixels wide after the narrow-layout fix. 768, 1920, 200% zoom, and a dark theme were not checked. The product has no dark theme.
 
+## Heuristic audit
+
+A separate pass scored the list, the create form, and the editor against Nielsen's ten heuristics. The write-up is [docs/ux-audit.md](ux-audit.md). It is not the unslop-anything scan.
+
+Three gaps were fixed. The campaign list now says "unsaved changes" when a stream has a draft. The create form's alert is tied to the field that failed (`aria-invalid` and `aria-describedby`). The editor sets `aria-busy` and says "Working…" while a request is in flight, and a search with several matches says that Enter will not pick one. Remove still has no confirm dialog: bring back is the undo. Leaving the short create form still drops typed values, because nothing has been sent.
+
 ## What was not verified
 
 The HTTP client was not pointed at a live Keitaro. `group_id` as a JSON number, the `offers` replace semantics of `PUT /streams/{id}`, the filter name `country`, and the action key `http` are marked unconfirmed in the mapping doc. Domain binding is sent as `domain_id` and is recorded as unconfirmed unless a read-back echoes it. The fake does not echo it.

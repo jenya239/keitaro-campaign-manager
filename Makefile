@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-unit test-integration e2e up down
+.PHONY: install lint format typecheck test test-unit test-integration e2e mutation up down
 
 export DATABASE_URL ?= postgresql+psycopg://app:app@localhost:5432/campaigns_test
 
@@ -28,6 +28,9 @@ test-integration:
 
 e2e:
 	cd frontend && PYTHON=$${PYTHON:-python3} npm run e2e
+
+mutation:
+	cd backend && python -m mutmut run --test-time-multiplier 8
 
 up:
 	docker compose up --build

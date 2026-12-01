@@ -17,6 +17,7 @@ make test          # unit, replay, contract, integration (needs Postgres)
 make lint
 make typecheck
 make e2e           # Playwright; needs the API database and Python with the backend installed
+make mutation      # mutmut on backend/app/domain only; not part of CI
 ```
 
 `make test` reads `DATABASE_URL`. The default matches `.env.example` and the Compose database name `campaigns`, but the test suite uses whatever URL you export. CI points it at `campaigns_test`.
@@ -90,6 +91,7 @@ Domain functions do not touch the database or the network. A database transactio
 | Integration | `backend/tests/integration` | needs `DATABASE_URL` |
 | Contract | `backend/tests/contracts` | prepared Admin API responses, not a live tracker |
 | Browser | `frontend/e2e` | `make e2e` |
+| Mutation | `backend/app/domain` only | `make mutation` (local, not CI) |
 
 The recorded share patterns VR-01..VR-13 are in `tests/replay` and again through the API in `tests/integration/test_replay_http.py`. n = 6 and n = 7 are covered as an explicit rounding decision, not as a replay. Details are in [docs/testing.md](docs/testing.md).
 

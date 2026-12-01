@@ -41,7 +41,41 @@ For each method, the test asserts the path, the verb, the `Api-Key` header, and 
 
 ## End to end
 
-Playwright (`frontend/e2e/campaigns.spec.ts`) covers: an empty mirror, opening fictional campaign 510, creating a campaign and seeing both streams, search and add, remove, bring back, pin, push, cancel, a rejected push, a timed-out push, reload while dirty, and a conflict produced by the demo diverge route. The suite truncates the local mirror first and leaves the fake tracker in place.
+Playwright (`frontend/e2e/campaigns.spec.ts`) covers: an empty mirror, opening fictional campaign 510, creating a campaign and seeing both streams, search and add (including Enter when there is one match), remove, bring back, pin, push, cancel, a rejected push, a timed-out push, reload while dirty, and a conflict produced by the demo diverge route. The suite truncates the local mirror first and leaves the fake tracker in place.
+
+## Accessibility
+
+`frontend/e2e/a11y.ts` runs `@axe-core/playwright` on the three main screens: the empty campaign list, the create form, and the Harbor demo editor. A violation whose impact is `serious` or `critical` fails the test. Moderate and minor impacts are reported by axe and do not fail the suite.
+
+The run of the seven Playwright tests on 1 December 2026 reported no serious or critical violations, so nothing is waived. If a later run fails, fix the page or add a waiver here with the rule id, the screen, and why the failure is accepted.
+
+## Mutation
+
+`make mutation` runs mutmut 2.5.1 on `backend/app/domain` only. The extra is `pip install -e "./backend[dev,mutation]"`, and `python` on `PATH` has to be that environment. The runner is `backend/scripts/mutmut_pytest.py`. It runs `tests/unit` and `tests/replay`, and it exits 1 for any pytest failure. mutmut treats only exit code 1 as a killed mutant; a mutant that breaks collection makes pytest exit 2 or 4, which would otherwise be counted as a survivor. The make target passes `--test-time-multiplier 8` so a killed mutant that is merely slower than the default 2× baseline is not labeled suspicious.
+
+It is not a CI job. One run executes the unit and replay suites once per mutant. The run below was 265 mutants.
+
+Result of `python -m mutmut run --test-time-multiplier 8` after the tests added for this pass:
+
+| Result | Count |
+|---|---|
+| Killed | 232 |
+| Survived | 33 |
+| Timeout | 0 |
+| Suspicious | 0 |
+
+232 / 265 is 87.5%. mutmut exited 2 because survivors remain. The cache and `mutants/` are gitignored.
+
+The tests added for mutants that changed behaviour cover: a pinned sum of exactly 101, display order when a removed offer has a higher share than an active one, `is_dirty`, fingerprint ordering by offer id, the first creation order on an empty stream, both gone-remote sync states on bring back, a disabled offer, a duplicate local offer id (the later offers must stay), a disabled push response, and offers that appear only in the push response.
+
+The 33 survivors are equivalent for the behaviour these tests specify:
+
+- Fourteen `@dataclass(frozen=…, slots=…)` flips. The tests never assign to a field and never depend on `__slots__`.
+- Eight rewrites of the `Literal` status aliases, including replacing the alias with `None`. The values that actually flow through the functions are plain strings.
+- Seven error-message wrappers. The tests assert `code`, which is what the API returns as `error.code`.
+- Two initial shares (`0` changed to `1` on add, and on the removed row before redistribution). `allocate` replaces both before the function returns.
+- The display-order sentinel `else 1` changed to `else 2`. Active is `0`, and every non-active status shares one bucket, so the two sentinels sort the same.
+- The JSON `:` separator in `remote_fingerprint`. The payload is a list, and `json.dumps` uses the comma separator for that.
 
 ## Commands
 
@@ -50,6 +84,7 @@ make lint
 make typecheck
 make test
 make e2e
+make mutation
 ```
 
 `make test` needs `DATABASE_URL` pointing at Postgres. The default in `.env.example` matches the Compose database and the local role used in CI.

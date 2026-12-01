@@ -89,6 +89,7 @@ export function CampaignList() {
                 <span className="meta">
                   {campaign.geo ?? "No GEO"} · tracker {campaign.keitaro_campaign_id ?? "—"} ·{" "}
                   {campaign.status}
+                  {campaign.streams.some((stream) => stream.dirty) ? " · unsaved changes" : ""}
                 </span>
               </Link>
             </li>

@@ -100,11 +100,24 @@ def test_pinned_sum_of_100_gives_unpinned_links_zero() -> None:
     assert shares(links) == {1: 100, 2: 0}
 
 
+def test_pinned_sum_of_101_is_rejected() -> None:
+    links = [link(1, 100, pinned=True), link(2, 1, pinned=True)]
+    with pytest.raises(AllocationError) as caught:
+        allocate(links)
+    assert caught.value.code == "pinned_over_100"
+
+
+def test_display_order_keeps_a_small_active_offer_above_a_large_removed_one() -> None:
+    links = [link(1, 90, status="removed"), link(2, 10)]
+    assert [item.offer_id for item in display_order(links)] == [2, 1]
+
+
 def test_pinned_sum_above_100_is_rejected_without_a_partial_result() -> None:
     links = [link(1, 60, pinned=True), link(2, 50, pinned=True), link(3, 10)]
     with pytest.raises(AllocationError) as caught:
         allocate(links)
     assert caught.value.code == "pinned_over_100"
+    assert "above 100" in str(caught.value)
     assert [item.share for item in links] == [60, 50, 10]
 
 
@@ -144,6 +157,7 @@ def test_negative_share_is_rejected() -> None:
     with pytest.raises(AllocationError) as caught:
         allocate([link(1, -1)])
     assert caught.value.code == "negative_share"
+    assert "negative" in str(caught.value)
 
 
 @given(
