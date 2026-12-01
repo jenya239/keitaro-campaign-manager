@@ -48,6 +48,31 @@ A separate pass scored the list, the create form, and the editor against Nielsen
 
 Three gaps were fixed. The campaign list now says "unsaved changes" when a stream has a draft. The create form's alert is tied to the field that failed (`aria-invalid` and `aria-describedby`). The editor sets `aria-busy` and says "Working…" while a request is in flight, and a search with several matches says that Enter will not pick one. Remove still has no confirm dialog: bring back is the undo. Leaving the short create form still drops typed values, because nothing has been sent.
 
+## Browser pass and checklist
+
+Two more references were cloned outside this repo and were not added as dependencies. Neither was allowed to write into the tree.
+
+[webapp-testing](https://github.com/anthropics/skills) at `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` (`skills/webapp-testing`, Apache-2.0). `scripts/with_server.py --help` was run, then the helper started the API on port 8000 and Vite on port 5173. A Python Playwright script waited for `networkidle`, walked the list, the create form, and the editor at 1280 and 375 pixels, and saved screenshots and the console log under `/tmp`. `pageerror` was empty. The only console `[error]` was Chromium reporting the 422 from submitting GEO `ZZ`. That response is the validation failure. React Router printed two future-flag warnings. `GET /api/health` was aborted once (`net::ERR_ABORTED`) because the health effect cancels its request on cleanup; React Strict Mode does that on the first mount in development.
+
+[ux-audit](https://github.com/narenkatakam/ux-audit) at `72753bb7d3ee7ac296408c480735cb93ab371c94` (`skills/ux-audit`, Apache-2.0) was used as a checklist, not as a restyle. Forms, buttons, tables, modals, and `references/ui-states.md` were applied to the same three screens.
+
+Changes from that pass:
+
+- A rejected country code now says "Use a two-letter country code, for example AU." The GEO field shows that example before the user submits, and the check also runs when the field is left.
+- Domain, group, and source are marked optional on the label. Id fields set `autocomplete="off"`.
+- Create stays the filled button on the list. Open is the outline button, and its width does not jump when the label becomes "Opening…".
+- Buttons have hover and pressed backgrounds. Campaign rows highlight on hover.
+- The empty mirror has the heading "No campaigns yet" and keeps the explanation and the existing Create action. "Loading campaigns…" waits 300ms, and the list is `aria-busy` until the rows arrive.
+
+Left as they are:
+
+- There are no modals. Remove stays on the row because Bring back undoes it.
+- The campaign list and the offer list are short lists, not data tables. They do not get sort headers, pagination, or a sticky header.
+- Banners stay text on a tint. The product has no icon set, and an emoji would not be added for the error.
+- The create button stays enabled. The alert says what is wrong, instead of a disabled button with no explanation.
+- Country `AU` and offer `101` stay filled in on the create form. They are the demo defaults.
+- No skeleton, and no dark theme. The list length is not known ahead of the response, and a fast local load should not flash a placeholder.
+
 ## What was not verified
 
 The HTTP client was not pointed at a live Keitaro. `group_id` as a JSON number, the `offers` replace semantics of `PUT /streams/{id}`, the filter name `country`, and the action key `http` are marked unconfirmed in the mapping doc. Domain binding is sent as `domain_id` and is recorded as unconfirmed unless a read-back echoes it. The fake does not echo it.

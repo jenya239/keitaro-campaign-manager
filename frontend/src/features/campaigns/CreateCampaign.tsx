@@ -51,6 +51,45 @@ export function CreateCampaign() {
 
   function update(name: keyof Fields, value: string) {
     setFields((current) => ({ ...current, [name]: value }));
+    const key =
+      name === "offerId"
+        ? "offer"
+        : name === "domainId" || name === "groupId" || name === "sourceId"
+          ? "optional"
+          : name;
+    if (errorField === key) {
+      setError(null);
+      setErrorField(null);
+    }
+  }
+
+  function fieldMessage(field: "name" | "geo" | "offer"): string | null {
+    if (field === "name" && !fields.name.trim()) {
+      return "Campaign name is required.";
+    }
+    if (field === "geo" && !/^[A-Za-z]{2}$/.test(fields.geo.trim())) {
+      return "GEO must be two letters, for example AU.";
+    }
+    if (field === "offer") {
+      const offerId = Number(fields.offerId);
+      if (!Number.isInteger(offerId) || offerId <= 0) {
+        return "Offer id must be a positive integer.";
+      }
+    }
+    return null;
+  }
+
+  function onBlur(field: "name" | "geo" | "offer") {
+    const message = fieldMessage(field);
+    if (message) {
+      setError(message);
+      setErrorField(field);
+      return;
+    }
+    if (errorField === field) {
+      setError(null);
+      setErrorField(null);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -58,19 +97,12 @@ export function CreateCampaign() {
     setError(null);
     setErrorField(null);
     const offerId = Number(fields.offerId);
-    if (!fields.name.trim()) {
-      setError("Campaign name is required.");
-      setErrorField("name");
-      return;
-    }
-    if (!/^[A-Za-z]{2}$/.test(fields.geo.trim())) {
-      setError("GEO must be two letters, for example AU.");
-      setErrorField("geo");
-      return;
-    }
-    if (!Number.isInteger(offerId) || offerId <= 0) {
-      setError("Offer id must be a positive integer.");
-      setErrorField("offer");
+    const nameError = fieldMessage("name");
+    const geoError = fieldMessage("geo");
+    const offerError = fieldMessage("offer");
+    if (nameError || geoError || offerError) {
+      setError(nameError ?? geoError ?? offerError);
+      setErrorField(nameError ? "name" : geoError ? "geo" : "offer");
       return;
     }
     let domainId: number | undefined;
@@ -178,10 +210,12 @@ export function CreateCampaign() {
           Name
           <input
             id="name"
+            autoComplete="off"
             aria-invalid={errorField === "name"}
             aria-describedby={errorField === "name" ? "create-error" : undefined}
             value={fields.name}
             onChange={(event) => update("name", event.target.value)}
+            onBlur={() => onBlur("name")}
             maxLength={200}
             required
           />
@@ -191,32 +225,40 @@ export function CreateCampaign() {
             Country GEO
             <input
               id="geo"
+              autoComplete="off"
               aria-invalid={errorField === "geo"}
-              aria-describedby={errorField === "geo" ? "create-error" : undefined}
+              aria-describedby={errorField === "geo" ? "create-error geo-hint" : "geo-hint"}
               value={fields.geo}
               onChange={(event) => update("geo", event.target.value.toUpperCase())}
+              onBlur={() => onBlur("geo")}
               maxLength={2}
               required
             />
+            <span id="geo-hint" className="hint">
+              Two letters, for example AU.
+            </span>
           </label>
           <label htmlFor="offer">
             Offer id
             <input
               id="offer"
+              autoComplete="off"
               aria-invalid={errorField === "offer"}
               aria-describedby={errorField === "offer" ? "create-error" : undefined}
               inputMode="numeric"
               value={fields.offerId}
               onChange={(event) => update("offerId", event.target.value)}
+              onBlur={() => onBlur("offer")}
               required
             />
           </label>
         </div>
         <div className="split three">
           <label htmlFor="domain">
-            Domain id
+            Domain id <span className="opt">optional</span>
             <input
               id="domain"
+              autoComplete="off"
               aria-invalid={errorField === "optional"}
               aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"
@@ -226,9 +268,10 @@ export function CreateCampaign() {
             />
           </label>
           <label htmlFor="group">
-            Group id
+            Group id <span className="opt">optional</span>
             <input
               id="group"
+              autoComplete="off"
               aria-invalid={errorField === "optional"}
               aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"
@@ -238,9 +281,10 @@ export function CreateCampaign() {
             />
           </label>
           <label htmlFor="source">
-            Traffic source id
+            Traffic source id <span className="opt">optional</span>
             <input
               id="source"
+              autoComplete="off"
               aria-invalid={errorField === "optional"}
               aria-describedby={errorField === "optional" ? "create-error" : undefined}
               inputMode="numeric"

@@ -58,6 +58,16 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+button:hover:not(:disabled),
+.button:hover {
+  background: #0b5552;
+}
+
+button:active:not(:disabled),
+.button:active {
+  background: #084643;
+}
+
 button:disabled,
 .button:disabled {
   cursor: not-allowed;
@@ -71,6 +81,20 @@ button:disabled,
   background: #fffdf8;
   color: #0b5552;
   border: 1px solid #c9c1b2;
+}
+
+.button.secondary:hover:not(:disabled),
+.stream button:hover:not(:disabled),
+.hits button:hover:not(:disabled),
+.demo button:hover:not(:disabled) {
+  background: #f3efe6;
+}
+
+.button.secondary:active:not(:disabled),
+.stream button:active:not(:disabled),
+.hits button:active:not(:disabled),
+.demo button:active:not(:disabled) {
+  background: #e7e1d6;
 }
 
 .shell {
@@ -180,10 +204,15 @@ button:disabled,
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  margin: 0 -8px;
+  padding: 12px 8px;
   border-top: 1px solid #eee6da;
   text-decoration: none;
   color: inherit;
+}
+
+.campaign-list a:hover {
+  background: #f7f4ee;
 }
 
 .campaign-name {
@@ -191,7 +220,21 @@ button:disabled,
 }
 
 .empty {
-  padding: 12px 0 4px;
+  padding: 28px 12px;
+  text-align: center;
+}
+
+.empty h2 {
+  font-size: 1.25rem;
+}
+
+.opt {
+  font-weight: 400;
+  color: #5c6570;
+}
+
+.open-form button {
+  min-width: 7.5rem;
 }
 
 .open-form,
