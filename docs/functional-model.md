@@ -164,3 +164,11 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 - **Result.** `200` array. Empty array when nothing has been created or opened.
 - **Repeat.** Read-only.
 - **Tests.** Playwright empty state, then create.
+
+## Demo controls
+
+These exist so a reviewer can produce a conflict and a failed push without a tracker. They are not part of the product API.
+
+- `POST /api/demo/faults` with `{method, path_contains, status_code}` arms one failure on the fake. `404 not_found` when `KEITARO_MODE` is not `fake`.
+- `POST /api/demo/streams/{keitaro_stream_id}/diverge` replaces that stream's offers in the fake with offer 108 at share 100. The next push then sees a fingerprint mismatch. `404` outside fake mode, and `404` when the stream is not in the fake.
+- **Tests.** `test_demo_controls_are_hidden_outside_fake_mode`. Playwright uses both routes.

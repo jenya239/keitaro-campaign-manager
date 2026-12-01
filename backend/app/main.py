@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes.campaigns import router as campaigns_router
 from app.api.routes.campaigns import service_error_body
+from app.api.routes.demo import router as demo_router
 from app.api.routes.health import router as health_router
 from app.api.routes.streams import router as streams_router
 from app.config import Settings, load_settings
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(campaigns_router)
     app.include_router(streams_router)
+    app.include_router(demo_router)
     if current.seed_demo and current.keitaro_mode.strip().lower() == "fake":
         ReconcileService(app.state.sessions, app.state.gateway).open_existing(510)
     return app
