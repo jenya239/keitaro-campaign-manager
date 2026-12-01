@@ -39,6 +39,16 @@ test("creates a campaign with a filtered redirect and a fallback offer", async (
   await expect(page.getByText("Unconfirmed", { exact: false })).toBeVisible();
 });
 
+test("adds a single search match with Enter", async ({ page, request }) => {
+  const id = await createCampaign(request, "Enter lane");
+  await page.goto(`/campaigns/${id}`);
+  await page.getByLabel("Add an offer").fill("alba");
+  await expect(page.getByText("Enter adds this offer.")).toBeVisible();
+  await page.getByLabel("Add an offer").press("Enter");
+  await expect(page.getByText("Alba Cream")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+});
+
 test("keeps an unpublished add across reload and drops it on cancel", async ({ page, request }) => {
   const id = await createCampaign(request, "Reload lane");
   await page.goto(`/campaigns/${id}`);

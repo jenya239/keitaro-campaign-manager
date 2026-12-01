@@ -44,9 +44,18 @@ button,
   background: #0f6e6b;
   color: #fffdf8;
   font: 600 0.95rem/1 "Source Sans 3", sans-serif;
+  min-height: 44px;
   padding: 0.55rem 0.95rem;
   text-decoration: none;
   cursor: pointer;
+}
+
+button:focus-visible,
+.button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #0b5552;
+  outline-offset: 2px;
 }
 
 button:disabled,
@@ -202,6 +211,7 @@ label {
 input {
   border: 1px solid #d5cec2;
   border-radius: 10px;
+  min-height: 44px;
   padding: 0.55rem 0.7rem;
   font: inherit;
   background: #fff;
@@ -390,6 +400,19 @@ input {
   .campaign-list a {
     display: grid;
     justify-items: start;
+  }
+
+  .offer {
+    grid-template-columns: 1fr;
+  }
+
+  .demo .inline {
+    display: grid;
+    justify-items: stretch;
+  }
+
+  .demo button {
+    width: 100%;
   }
 
   .streams,

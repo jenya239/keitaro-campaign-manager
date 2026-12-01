@@ -209,10 +209,10 @@ export function StreamEditor() {
 
   const binding =
     campaign.domain_id === null
-      ? "The tracker response did not include a domain id."
+      ? "Keitaro did not report a domain for this campaign."
       : campaign.domain_binding_confirmed
-        ? `Domain ${campaign.domain_id} was echoed by the tracker.`
-        : `Domain ${campaign.domain_id} was sent. The tracker response did not echo it, so binding is unconfirmed.`;
+        ? `Domain ${campaign.domain_id} was confirmed by Keitaro.`
+        : `Domain ${campaign.domain_id} was sent. Keitaro did not confirm it, so the binding is unconfirmed.`;
 
   return (
     <section>
@@ -462,6 +462,12 @@ function OfferStream({
         className="search"
         onSubmit={(event) => {
           event.preventDefault();
+          if (busy || hits.length !== 1) {
+            return;
+          }
+          const offerId = hits[0].id;
+          setQuery("");
+          void onAction(() => addOffer(stream.id, offerId));
         }}
       >
         <label htmlFor={`search-${stream.id}`}>Add an offer</label>
@@ -480,6 +486,7 @@ function OfferStream({
         {query.trim().length >= 2 && !searching && hits.length === 0 && !searchError ? (
           <p className="muted">No matching offers that are not already on this stream.</p>
         ) : null}
+        {hits.length === 1 ? <p className="hint">Enter adds this offer.</p> : null}
         {hits.length > 0 ? (
           <ul className="hits">
             {hits.map((hit) => (
