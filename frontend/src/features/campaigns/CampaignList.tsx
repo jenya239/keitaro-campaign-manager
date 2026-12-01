@@ -10,6 +10,7 @@ export function CampaignList() {
   const [error, setError] = useState<string | null>(null);
   const [trackerId, setTrackerId] = useState("510");
   const [opening, setOpening] = useState(false);
+  const [showLoading, setShowLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +29,14 @@ export function CampaignList() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (campaigns !== null || error) {
+      return;
+    }
+    const timer = window.setTimeout(() => setShowLoading(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [campaigns, error]);
 
   async function onOpen(event: FormEvent) {
     event.preventDefault();
@@ -48,7 +57,7 @@ export function CampaignList() {
   }
 
   return (
-    <section className="panel">
+    <section className="panel" aria-busy={campaigns === null && !error}>
       <div className="panel-head">
         <div>
           <h1>Campaigns</h1>
@@ -68,14 +77,19 @@ export function CampaignList() {
         </p>
       ) : null}
 
-      {campaigns === null && !error ? <p className="muted">Loading campaigns…</p> : null}
+      {showLoading && campaigns === null && !error ? (
+        <p className="muted" role="status">
+          Loading campaigns…
+        </p>
+      ) : null}
 
       {campaigns?.length === 0 ? (
         <div className="empty">
+          <h2>No campaigns yet</h2>
           <p>No campaigns are mirrored yet.</p>
           <p className="muted">
-            Create one, or open fictional campaign 510 from the demo tracker. That campaign already
-            has three offers on the fallback stream.
+            Use Create campaign above, or open fictional campaign 510. That campaign already has
+            three offers on the fallback stream.
           </p>
         </div>
       ) : null}
@@ -102,11 +116,12 @@ export function CampaignList() {
         <div className="inline">
           <input
             id="tracker-id"
+            autoComplete="off"
             inputMode="numeric"
             value={trackerId}
             onChange={(event) => setTrackerId(event.target.value)}
           />
-          <button className="button" type="submit" disabled={opening}>
+          <button className="button secondary" type="submit" disabled={opening}>
             {opening ? "Opening…" : "Open"}
           </button>
         </div>

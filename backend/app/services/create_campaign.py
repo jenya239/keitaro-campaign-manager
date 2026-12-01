@@ -88,7 +88,11 @@ class CreateCampaignService:
         if len(command.name.strip()) > 200:
             raise ServiceError("invalid_name", "Campaign name is too long.", 422)
         if not is_geo(command.geo):
-            raise ServiceError("invalid_geo", "GEO must be an ISO 3166-1 alpha-2 code.", 422)
+            raise ServiceError(
+                "invalid_geo",
+                "Use a two-letter country code, for example AU.",
+                422,
+            )
         if command.offer_id <= 0:
             raise ServiceError("invalid_offer", "Offer id must be a positive integer.", 422)
         key = command.idempotency_key
