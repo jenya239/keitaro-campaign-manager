@@ -41,6 +41,52 @@ jobs:
         working-directory: backend
         run: pytest -q
 
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: campaigns
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d campaigns"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/campaigns
+      KEITARO_MODE: fake
+      SEED_DEMO: "false"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend
+        run: pip install -e "./backend[dev]"
+      - name: Migrate
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: frontend
+        run: npm run e2e
+
   frontend:
     runs-on: ubuntu-latest
     steps:

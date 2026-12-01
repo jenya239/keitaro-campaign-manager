@@ -35,11 +35,13 @@ For each method, the test asserts the path, the verb, the `Api-Key` header, and 
 
 ## Replay
 
-`test_recorded_patterns.py` walks VR-01 through VR-13 with fictional offer ids 101–105. The expected rows are the table in `requirements.md`. A separate test, `test_m1_decision_not_replay.py`, states the n = 6 and n = 7 shares and is named as a decision.
+`tests/replay/test_recorded_patterns.py` walks VR-01 through VR-13 on the pure editor with fictional offer ids 101–105. In that file, push and the remote delete are snapshot edits, and the docstring says so. `tests/integration/test_replay_http.py` walks the same shares through the API and the fake tracker, including a real PUT. After that PUT a removed offer is `removed_synced`, so the following bring-back is `pending_restore`. The shares match the table in `requirements.md` either way.
+
+`tests/replay/test_m1_decision_not_replay.py` states the n = 6 and n = 7 shares and is named as a decision, not as a replay.
 
 ## End to end
 
-Playwright covers: create a campaign and see both streams; search and add; remove; bring back; pin; push; cancel; a forced sync error; reload while dirty; a conflict produced by the demo fault endpoint.
+Playwright (`frontend/e2e/campaigns.spec.ts`) covers: an empty mirror, opening fictional campaign 510, creating a campaign and seeing both streams, search and add, remove, bring back, pin, push, cancel, a rejected push, a timed-out push, reload while dirty, and a conflict produced by the demo diverge route. The suite truncates the local mirror first and leaves the fake tracker in place.
 
 ## Commands
 
