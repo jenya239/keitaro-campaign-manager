@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const databaseUrl =
   process.env.DATABASE_URL ?? "postgresql+psycopg://app:app@localhost:5432/campaigns";
+const python = process.env.PYTHON ?? "python3";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,7 +19,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "python -m uvicorn app.main:app --host 127.0.0.1 --port 8000",
+      command: `${python} -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
       cwd: "../backend",
       url: "http://127.0.0.1:8000/api/health",
       reuseExistingServer: !process.env.CI,

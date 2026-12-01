@@ -68,7 +68,7 @@ def diverge_stream(
     gateway = _fake(request, settings)
     if gateway is None:
         return _unavailable()
-    if stream_id not in gateway._streams:
+    if not gateway.has_stream(stream_id):
         return JSONResponse(
             status_code=404,
             content={

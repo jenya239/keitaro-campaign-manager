@@ -27,7 +27,7 @@ test-integration:
 	cd backend && pytest tests/integration
 
 e2e:
-	cd frontend && npm run e2e
+	cd frontend && PYTHON=$${PYTHON:-python3} npm run e2e
 
 up:
 	docker compose up --build

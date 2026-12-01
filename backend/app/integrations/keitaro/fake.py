@@ -101,6 +101,9 @@ class FakeKeitaroGateway:
                 )
             )
 
+    def has_stream(self, stream_id: int) -> bool:
+        return stream_id in self._streams
+
     def replace_offers_externally(
         self, stream_id: int, offers: list[OfferLinkWrite]
     ) -> RemoteStream:

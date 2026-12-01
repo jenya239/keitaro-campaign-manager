@@ -27,7 +27,7 @@ Routes validate shapes and call one service function. Services do not import Fas
 
 ## Processes
 
-`docker compose up` starts Postgres, the API on port 8000, and nginx on port 8080. nginx serves the built UI and proxies `/api/` to the API. Alembic runs in the API container before uvicorn.
+`docker compose up` starts Postgres, the API on port 8000, and nginx on port 8080. nginx serves the built UI and proxies `/api/` to the API. Alembic runs in the API container before uvicorn. The UI container waits until `GET /api/health` succeeds.
 
 Demo mode is the default. `FakeKeitaroGateway` lives in the API process. It is not a separate service.
 

@@ -517,7 +517,9 @@ function OfferStream({
                 try {
                   await divergeDemoStream(stream.keitaro_stream_id);
                   onInfo(
-                    "The tracker stream was replaced with offer 108 at 100%. Push now to see the conflict.",
+                    stream.dirty
+                      ? "The tracker stream was replaced with offer 108 at 100%. Push now to see the conflict."
+                      : "The tracker stream now has offer 108 at 100%. Fetch loads it. Editing before that fetch makes the next push conflict.",
                   );
                 } catch (reason) {
                   onInfo(reason instanceof Error ? reason.message : "Could not diverge the stream.");
