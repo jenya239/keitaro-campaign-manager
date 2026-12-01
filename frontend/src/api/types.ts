@@ -75,6 +75,7 @@ export type Health = {
   status: string;
   mode: string;
   keitaro: string;
+  campaign_name_prefix: string;
 };
 
 export type ApiFailureBody = {

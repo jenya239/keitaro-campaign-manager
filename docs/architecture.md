@@ -69,6 +69,7 @@ The response body is `{"error": {"code", "message", "details"}}`. `details` for 
 | `CORS_ORIGINS` | Comma-separated. The compose UI is same-origin and does not need CORS. |
 | `LOG_LEVEL` | Default `INFO`. |
 | `SEED_DEMO` | When true, and mode is `fake`, startup imports fictional campaign 510 if it is not already mirrored. Compose sets this. Tests leave it false. |
+| `CAMPAIGN_NAME_PREFIX` | Optional. Empty by default. A new campaign name that does not already start with this prefix gets it once, before the operation is stored. The create form reads it from `GET /api/health`. |
 
 ## Frontend
 

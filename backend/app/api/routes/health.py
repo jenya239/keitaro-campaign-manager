@@ -16,4 +16,5 @@ def health(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, st
         "keitaro": "fake"
         if settings.keitaro_mode == "fake"
         else ("configured" if settings.real_keitaro_configured else "not_configured"),
+        "campaign_name_prefix": settings.campaign_name_prefix.strip(),
     }

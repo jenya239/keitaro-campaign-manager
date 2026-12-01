@@ -85,9 +85,12 @@ make typecheck
 make test
 make e2e
 make mutation
+make smoke-real
 ```
 
 `make test` needs `DATABASE_URL` pointing at Postgres. The default in `.env.example` matches the Compose database and the local role used in CI.
+
+`make smoke-real` is a manual check, not a CI job, and it is not evidence that a live tracker was called. It exits 2 until `KEITARO_MODE=real` and both `KEITARO_URL` and `KEITARO_API_KEY` are set. The default run only lists offers, domains, groups, and traffic sources. `SMOKE_CREATE=1` with `SMOKE_OFFER_ID` creates one campaign and leaves it in place. The script does not print the key. Real-Keitaro verification stays pending until someone runs it successfully.
 
 ## Secret scan
 

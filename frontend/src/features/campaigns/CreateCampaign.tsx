@@ -1,7 +1,7 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { ApiError, createCampaign, resumeOperation } from "../../api/client";
+import { ApiError, createCampaign, getHealth, resumeOperation } from "../../api/client";
 import type { Operation } from "../../api/types";
 
 type Fields = {
@@ -34,6 +34,15 @@ function optionalId(value: string, label: string): number | undefined {
   return parsed;
 }
 
+function sentName(typed: string, prefix: string): string {
+  const trimmed = typed.trim();
+  const marker = prefix.trim();
+  if (!marker || trimmed.startsWith(marker)) {
+    return trimmed;
+  }
+  return `${marker}${trimmed}`;
+}
+
 function newKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -47,7 +56,16 @@ export function CreateCampaign() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<string | null>(null);
+  const [prefix, setPrefix] = useState("");
   const [operation, setOperation] = useState<Operation | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getHealth(controller.signal)
+      .then((health) => setPrefix(health.campaign_name_prefix ?? ""))
+      .catch(() => setPrefix(""));
+    return () => controller.abort();
+  }, []);
 
   function update(name: keyof Fields, value: string) {
     setFields((current) => ({ ...current, [name]: value }));
@@ -208,18 +226,36 @@ export function CreateCampaign() {
       <form className="form" onSubmit={onSubmit}>
         <label htmlFor="name">
           Name
-          <input
-            id="name"
-            autoComplete="off"
-            aria-invalid={errorField === "name"}
-            aria-describedby={errorField === "name" ? "create-error" : undefined}
-            value={fields.name}
-            onChange={(event) => update("name", event.target.value)}
-            onBlur={() => onBlur("name")}
-            maxLength={200}
-            required
-          />
+          <span className="name-line">
+            {prefix ? <span className="prefix-mark">{prefix}</span> : null}
+            <input
+              id="name"
+              autoComplete="off"
+              aria-invalid={errorField === "name"}
+              aria-describedby={
+                [prefix ? "name-prefix-hint" : "", errorField === "name" ? "create-error" : ""]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              value={fields.name}
+              onChange={(event) => update("name", event.target.value)}
+              onBlur={() => onBlur("name")}
+              maxLength={
+                prefix && !fields.name.trim().startsWith(prefix)
+                  ? Math.max(1, 200 - prefix.length)
+                  : 200
+              }
+              required
+            />
+          </span>
         </label>
+        {prefix ? (
+          <p id="name-prefix-hint" className="hint">
+            {fields.name.trim()
+              ? `Sent as ${sentName(fields.name, prefix)}.`
+              : `A name is required. It will start with ${prefix}.`}
+          </p>
+        ) : null}
         <div className="split">
           <label htmlFor="geo">
             Country GEO

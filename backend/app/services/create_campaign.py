@@ -16,6 +16,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.domain.fingerprint import remote_fingerprint
 from app.domain.geo import is_geo, normalize_geo
+from app.domain.names import apply_name_prefix
 from app.integrations.keitaro.errors import KeitaroError, KeitaroNotFound
 from app.integrations.keitaro.models import (
     CampaignWrite,
@@ -61,9 +62,16 @@ class CreateResult:
 
 
 class CreateCampaignService:
-    def __init__(self, sessions: sessionmaker[Session], gateway: KeitaroGateway) -> None:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        gateway: KeitaroGateway,
+        *,
+        name_prefix: str = "",
+    ) -> None:
         self._sessions = sessions
         self._gateway = gateway
+        self._name_prefix = name_prefix
 
     def start(self, command: CreateCommand) -> CreateResult:
         self._validate(command)
@@ -82,10 +90,14 @@ class CreateCampaignService:
                 return CreateResult(operation_id, 200, created=False)
         return self._run(operation_id, created=False)
 
+    def _campaign_name(self, raw: str) -> str:
+        return apply_name_prefix(raw, self._name_prefix)
+
     def _validate(self, command: CreateCommand) -> None:
-        if not command.name.strip():
+        name = self._campaign_name(command.name)
+        if not name:
             raise ServiceError("invalid_name", "Campaign name is required.", 422)
-        if len(command.name.strip()) > 200:
+        if len(name) > 200:
             raise ServiceError("invalid_name", "Campaign name is too long.", 422)
         if not is_geo(command.geo):
             raise ServiceError(
@@ -102,7 +114,7 @@ class CreateCampaignService:
     def _insert_operation(self, command: CreateCommand, key: str) -> tuple[uuid.UUID, bool]:
         operation_id = uuid.uuid4()
         payload: dict[str, object] = {
-            "name": command.name.strip(),
+            "name": self._campaign_name(command.name),
             "geo": normalize_geo(command.geo),
             "offer_id": command.offer_id,
             "domain_id": command.domain_id,

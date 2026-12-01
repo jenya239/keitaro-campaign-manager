@@ -99,4 +99,4 @@ M1 expectations for remainder sizes the recording never showed (n = 6 and n = 7,
 
 ## Out of scope for this MVP
 
-Manual share entry, click statistics, trend charts, offer preview, a local offer catalogue page, user accounts, and any claim that a live Keitaro tracker was exercised.
+Manual share entry, click statistics, trend charts, offer preview, a local offer catalogue page, user accounts, and any claim that a live Keitaro tracker was exercised. A configurable name prefix and a manual `make smoke-real` check are in scope. Running that check against a live tracker is still pending.

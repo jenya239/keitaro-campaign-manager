@@ -62,9 +62,17 @@ The browser suite truncates the mirror at startup. Do not point it at a database
 
 ## Real tracker
 
-Put `KEITARO_MODE`, `KEITARO_URL`, and `KEITARO_API_KEY` in the backend environment. Leave `SEED_DEMO` false. Do not put the key in the frontend image or in git. `.env` is gitignored. `.env.example` has empty secrets.
+Put `KEITARO_MODE`, `KEITARO_URL`, and `KEITARO_API_KEY` in the backend environment. Leave `SEED_DEMO` false. Do not put the key in the frontend image or in git. `.env` is gitignored. `.env.example` has empty secrets and a commented example of a tracker origin.
 
-Contract tests do not call the URL you configure. A live run is a manual check, and this repository does not record one.
+`KEITARO_URL` is the origin only. The client appends `/admin_api/v1`. Set `CAMPAIGN_NAME_PREFIX` when new campaigns must start with a fixed prefix, for example `test_ivanov_`. The create form shows that prefix.
+
+Real-Keitaro verification is pending. Contract tests do not call the URL you configure, and this repository does not record a live run. When a key is available:
+
+```bash
+KEITARO_MODE=real KEITARO_URL=https://your-tracker.example KEITARO_API_KEY=... make smoke-real
+```
+
+That lists offers, domains, groups, and traffic sources and prints no key. Add `SMOKE_CREATE=1 SMOKE_OFFER_ID=<id>` to create one campaign through the same service, with the prefix applied. The script does not delete it. The command is not part of CI.
 
 ## What is not deployed
 

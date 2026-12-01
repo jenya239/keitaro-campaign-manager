@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     keitaro_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     seed_demo: bool = False
+    campaign_name_prefix: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
