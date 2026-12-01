@@ -10,8 +10,16 @@ from app.api.routes.campaigns import get_gateway, get_sessions
 from app.api.schemas import AddOfferBody
 from app.integrations.keitaro.protocol import KeitaroGateway
 from app.services.editor import EditorService
+from app.services.publish import PublishService
 
 router = APIRouter(tags=["streams"])
+
+
+def get_publish(
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+    gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
+) -> PublishService:
+    return PublishService(sessions, gateway)
 
 
 def get_editor(
@@ -78,6 +86,24 @@ def unpin_offer(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
 ) -> JSONResponse:
     return _campaign(sessions, editor.unpin_link(stream_id, link_id))
+
+
+@router.post("/api/streams/{stream_id}/push")
+def push_stream(
+    stream_id: uuid.UUID,
+    publish: Annotated[PublishService, Depends(get_publish)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> JSONResponse:
+    return _campaign(sessions, publish.push(stream_id))
+
+
+@router.post("/api/streams/{stream_id}/cancel")
+def cancel_stream(
+    stream_id: uuid.UUID,
+    publish: Annotated[PublishService, Depends(get_publish)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> JSONResponse:
+    return _campaign(sessions, publish.cancel(stream_id))
 
 
 def _campaign(sessions: sessionmaker[Session], campaign_id: uuid.UUID) -> JSONResponse:

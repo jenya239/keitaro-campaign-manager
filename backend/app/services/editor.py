@@ -146,11 +146,15 @@ class EditorService:
             return stream.campaign_id
 
     def _load(self, session: Session, stream_id: uuid.UUID) -> StreamMirror | None:
-        return session.scalar(
-            select(StreamMirror)
-            .where(StreamMirror.id == stream_id)
-            .options(selectinload(StreamMirror.links), selectinload(StreamMirror.campaign))
-        )
+        return load_stream(session, stream_id)
+
+
+def load_stream(session: Session, stream_id: uuid.UUID) -> StreamMirror | None:
+    return session.scalar(
+        select(StreamMirror)
+        .where(StreamMirror.id == stream_id)
+        .options(selectinload(StreamMirror.links), selectinload(StreamMirror.campaign))
+    )
 
 
 def _membership(

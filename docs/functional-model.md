@@ -133,6 +133,7 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 
 ## Push
 
+- **HTTP.** `POST /api/streams/{id}/push`.
 - **Inputs.** Stream id.
 - **Preconditions.** Schema is `landings`. The stream has a remote id.
 - **Validation.** If the publishable projection already equals the snapshot, return `200` without calling PUT.
@@ -145,6 +146,7 @@ Publishable projection of a link: `(offer_id, share, status)`. Dirty: the live p
 
 ## Cancel
 
+- **HTTP.** `POST /api/streams/{id}/cancel`.
 - **Inputs.** Stream id.
 - **Preconditions.** The stream exists.
 - **Local change.** Delete live links and insert the snapshot links. Dirty becomes false. One transaction.
