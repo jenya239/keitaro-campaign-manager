@@ -1,0 +1,52 @@
+:root {
+  color: #1a2332;
+  background: #f4f1ea;
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+.wordmark {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+}
+
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.wordmark {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.mode {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  color: #0f6e6b;
+}
+
+.panel {
+  background: #fffcf7;
+  border: 1px solid #e2dcd0;
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.panel h1 {
+  margin-top: 0;
+}
