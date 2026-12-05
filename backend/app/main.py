@@ -7,7 +7,7 @@ from app.api.routes.campaigns import service_error_body
 from app.api.routes.demo import router as demo_router
 from app.api.routes.health import router as health_router
 from app.api.routes.streams import router as streams_router
-from app.config import Settings, load_settings
+from app.config import Settings, check_real_prefix, load_settings
 from app.db import make_engine, make_session_factory
 from app.integrations.keitaro.errors import KeitaroError
 from app.integrations.keitaro.factory import build_gateway
@@ -18,6 +18,7 @@ from app.services.reconcile import ReconcileService
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     current = settings or load_settings()
+    check_real_prefix(current)
     configure_logging(current.log_level)
     app = FastAPI(title="Keitaro campaign manager", version="0.1.0")
     app.add_middleware(

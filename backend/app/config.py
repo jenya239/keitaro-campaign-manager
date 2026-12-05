@@ -1,6 +1,8 @@
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.domain.names import real_prefix_problem
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -24,5 +26,15 @@ class Settings(BaseSettings):
         return bool(self.keitaro_url.strip() and self.keitaro_api_key.strip())
 
 
+def check_real_prefix(settings: Settings) -> None:
+    if settings.keitaro_mode.strip().lower() != "real":
+        return
+    problem = real_prefix_problem(settings.campaign_name_prefix)
+    if problem is not None:
+        raise RuntimeError(problem)
+
+
 def load_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    check_real_prefix(settings)
+    return settings

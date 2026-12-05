@@ -28,11 +28,18 @@ def get_gateway(request: Request) -> KeitaroGateway:
     return cast(KeitaroGateway, request.app.state.gateway)
 
 
+def _protected_prefix(settings: Settings) -> str:
+    if settings.keitaro_mode.strip().lower() == "real":
+        return settings.campaign_name_prefix.strip()
+    return ""
+
+
 def get_reconcile_service(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
     gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ReconcileService:
-    return ReconcileService(sessions, gateway)
+    return ReconcileService(sessions, gateway, protected_prefix=_protected_prefix(settings))
 
 
 def get_create_service(
