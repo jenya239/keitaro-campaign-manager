@@ -29,6 +29,7 @@ from app.integrations.keitaro.models import (
     StreamWrite,
 )
 from app.integrations.keitaro.protocol import KeitaroGateway
+from app.persistence.locks import advisory_lock, session_engine
 from app.persistence.orm import CampaignMirror, OfferLink, StreamMirror, SyncOperation
 from app.services.errors import ServiceError, translate_keitaro
 
@@ -157,6 +158,11 @@ class CreateCampaignService:
         return operation_id, True
 
     def _run(self, operation_id: uuid.UUID, *, created: bool) -> CreateResult:
+        engine = session_engine(self._sessions.kw.get("bind"))
+        with advisory_lock(engine, "operation", str(operation_id), block=True):
+            return self._run_locked(operation_id, created=created)
+
+    def _run_locked(self, operation_id: uuid.UUID, *, created: bool) -> CreateResult:
         while True:
             name, payload, results, done = self._next_step(operation_id)
             if done:

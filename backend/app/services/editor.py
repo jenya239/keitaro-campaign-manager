@@ -22,7 +22,9 @@ from app.domain.reconcile import LinkStatus
 from app.domain.search import SearchOffer, search_offers
 from app.integrations.keitaro.errors import KeitaroError, KeitaroNotFound
 from app.integrations.keitaro.protocol import KeitaroGateway
+from app.persistence.locks import advisory_lock, session_engine
 from app.persistence.orm import OfferLink, StreamMirror
+from app.persistence.version import bump_version
 from app.services.errors import ServiceError, translate_keitaro
 
 
@@ -123,6 +125,19 @@ class EditorService:
         return offer.name
 
     def _mutate(self, stream_id: uuid.UUID, apply: Apply) -> uuid.UUID:
+        campaign_id = self._campaign_id(stream_id)
+        engine = session_engine(self._sessions.kw.get("bind"))
+        with advisory_lock(engine, "campaign", str(campaign_id), block=False):
+            return self._mutate_locked(stream_id, apply)
+
+    def _campaign_id(self, stream_id: uuid.UUID) -> uuid.UUID:
+        with self._sessions() as session:
+            stream = session.get(StreamMirror, stream_id)
+            if stream is None:
+                raise ServiceError("not_found", "Stream was not found.", 404)
+            return stream.campaign_id
+
+    def _mutate_locked(self, stream_id: uuid.UUID, apply: Apply) -> uuid.UUID:
         with self._sessions() as session:
             stream = self._load(session, stream_id)
             if stream is None:
@@ -288,6 +303,8 @@ def _save(
         current.keitaro_link_id = item.keitaro_link_id
     stream.snapshot = [_snapshot_row(item) for item in snapshot]
     flag_modified(stream, "snapshot")
+    bump_version(session, stream.campaign_id, stream.campaign.version)
+    stream.campaign.version += 1
 
 
 def _new_row(stream_id: uuid.UUID, item: EditorLink) -> OfferLink:
