@@ -66,11 +66,11 @@ class RemoteStream:
     name: str
     stream_type: str
     schema_name: str
-    position: int
+    position: int | None
     action_type: str
     action_payload: str
-    state: str
-    filters: tuple[RemoteFilter, ...] = ()
+    state: str | None
+    filters: tuple[RemoteFilter, ...] | None = ()
     offers: tuple[RemoteOfferLink, ...] = ()
 
 
@@ -81,8 +81,8 @@ class RemoteCampaign:
     alias: str
     group_id: int | None
     traffic_source_id: int | None
-    campaign_type: str
-    state: str
+    campaign_type: str | None
+    state: str | None
     # Absent from the documented Campaign response. None means "not confirmed".
     domain_id: int | None = None
 

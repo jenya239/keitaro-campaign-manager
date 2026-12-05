@@ -92,7 +92,7 @@ make smoke-real
 
 `make test` needs `DATABASE_URL` pointing at Postgres. The default in `.env.example` matches the Compose database and the local role used in CI.
 
-`make smoke-real` is a manual check, not a CI job, and it is not evidence that a live tracker was called. It exits 2 until `KEITARO_MODE=real` and both `KEITARO_URL` and `KEITARO_API_KEY` are set. The default run only lists offers, domains, groups, and traffic sources. `SMOKE_CREATE=1` with `SMOKE_OFFER_ID` creates one campaign and leaves it in place. The script does not print the key. Real-Keitaro verification stays pending until someone runs it successfully.
+`make smoke-real` is a manual check, not a CI job, and it is not evidence that a live tracker was called. It exits 2 until `KEITARO_MODE=real`, `KEITARO_URL`, `KEITARO_API_KEY`, and a `CAMPAIGN_NAME_PREFIX` of the form `test_<surname>_` are set. It prints counts, not names, the key, or response bodies. With `SMOKE_OFFER_ID` it then creates one prefixed campaign and runs fetch, add, push, remove, push, bring back, pin, cancel, and fetch again. It does not edit any other campaign and it does not delete. Without `SMOKE_OFFER_ID` the read-only half runs and the process still exits 2. Real-Keitaro verification stays pending until someone runs it successfully. The emulator at `keitaro-for-tests.etolegko.com` was not usable on 2026-12-05: TLS 1.2 and 1.3 failed with SSL alert 40, and plain HTTP returned 500.
 
 ## Secret scan
 

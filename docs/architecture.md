@@ -63,13 +63,13 @@ The response body is `{"error": {"code", "message", "details"}}`. `details` for 
 | Variable | Role |
 |---|---|
 | `DATABASE_URL` | SQLAlchemy URL. |
-| `KEITARO_MODE` | `fake` (default) or `real`. |
+| `KEITARO_MODE` | `fake` (default) or `real`. This is the only mode switch. Startup logs the mode, whether a key is present, and the prefix. It does not log the key or the URL. |
 | `KEITARO_URL` | Tracker origin, no path. Used only when mode is `real`. |
 | `KEITARO_API_KEY` | Sent as `Api-Key`. Backend only. |
-| `CORS_ORIGINS` | Comma-separated. The compose UI is same-origin and does not need CORS. |
+| `CORS_ORIGINS` | Comma-separated browser origins. Default is the local Vite origins. The Compose UI is same-origin and does not need CORS. |
 | `LOG_LEVEL` | Default `INFO`. |
 | `SEED_DEMO` | When true, and mode is `fake`, startup imports fictional campaign 510 if it is not already mirrored. Compose sets this. Tests leave it false. |
-| `CAMPAIGN_NAME_PREFIX` | Optional. Empty by default. A new campaign name that does not already start with this prefix gets it once, before the operation is stored. The create form reads it from `GET /api/health`. |
+| `CAMPAIGN_NAME_PREFIX` | Optional in fake mode. Required in real mode, and it must look like `test_<surname>_`. A new campaign name that does not already start with it gets it once, before the operation is stored. Real-mode open, fetch, and push refuse a campaign whose name does not start with it. |
 
 ## Frontend
 

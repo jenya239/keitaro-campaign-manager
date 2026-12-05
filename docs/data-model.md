@@ -17,6 +17,7 @@ Four tables. Names and types are the ones the migration creates. Timestamps are 
 | traffic_source_id | integer | |
 | alias | varchar(64) | The alias we sent. Unique when not null. |
 | status | varchar(32) | `partial`, `ready`, `needs_attention`. |
+| version | integer | Starts at 1. Local writes increment it and refuse a stale value. |
 | created_at, updated_at | timestamptz | |
 
 ## stream_mirrors
@@ -64,7 +65,8 @@ Unique `(stream_id, offer_id)`. Unique `(stream_id, creation_order)`.
 |---|---|---|
 | id | uuid | Primary key. |
 | kind | varchar(32) | `create_campaign` in this MVP. Push is not journaled beyond the stream snapshot. |
-| idempotency_key | varchar(200) | Unique. |
+| idempotency_key | varchar(200) | Unique. Reuse with a different payload hash is rejected. |
+| payload_hash | varchar(64) | SHA-256 of the stored name, geo, offer, and binding ids. Not the alias. |
 | campaign_id | uuid | Nullable foreign key. Set once the mirror exists. |
 | status | varchar(32) | `running`, `succeeded`, `failed`, `needs_attention`. |
 | steps | jsonb | Ordered list of `{name, status, result, error}`. |
@@ -76,7 +78,8 @@ Unique `(stream_id, offer_id)`. Unique `(stream_id, creation_order)`.
 
 - Editor mutations (add, remove, bring back, pin, unpin, cancel) read the stream and its links, compute the next state, and write both in one transaction. They do not call Keitaro inside that transaction. Add may call `GET /offers/{id}` before the transaction when the name is unknown.
 - Fetch reads Keitaro first, then one transaction replaces links, snapshot, and fingerprint.
-- Push reads Keitaro, maybe writes Keitaro, then one transaction updates links. See ADR 005 for the crash between those two.
+- Push checks the local share rules, reads Keitaro, maybe writes Keitaro, reads the stream again, and only then updates links. A read-back that does not match leaves the draft dirty. See ADR 005 and ADR 008.
+- Create resume holds one Postgres advisory lock for that operation. Push, fetch, cancel, and local edits try one lock per campaign. See ADR 007. The lock connection is not the transaction that writes the rows.
 - Create commits the journal after every step. The session is closed before the HTTP call and opened again to record the outcome.
 
 ## What we do not store

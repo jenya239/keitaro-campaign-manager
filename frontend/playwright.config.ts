@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const databaseUrl =
-  process.env.DATABASE_URL ?? "postgresql+psycopg://app:app@localhost:5432/campaigns";
+  process.env.DATABASE_URL ?? "postgresql+psycopg://app:app@localhost:5432/campaigns_e2e_test";
 const python = process.env.PYTHON ?? "python3";
 
 export default defineConfig({

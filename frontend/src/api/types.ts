@@ -58,6 +58,7 @@ export type Operation = {
   status: string;
   steps: OperationStep[];
   error: string | null;
+  unverifiable: string[];
 };
 
 export type CreateResult = {

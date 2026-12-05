@@ -121,6 +121,31 @@ Disabled links, if any, are included with `state: disabled` and their stored sha
 - `Filter.payload` is a string in the response schema and an array in the request schema. The reader accepts a JSON array, a JSON string of an array, or a single string.
 - Extra fields are ignored. Missing `domain_id` on a campaign is expected.
 
+## Live status
+
+Every property below is **unverified**. Nothing in this repository was checked against a live tracker. `make smoke-real` is the check that would move a row to confirmed, and it has not been run. It does not delete, and it only writes the one campaign it just created.
+
+| Property | Status | How smoke-real would confirm it |
+|---|---|---|
+| `GET /offers`, `/domains`, `/groups`, `/traffic_sources` return arrays of objects with integer ids | unverified | The read-only half prints a count for each. A typed parse error fails the command. |
+| Offer `state` distinguishes active from deleted | unverified | The editor half picks a second offer whose state is active. |
+| `POST /campaigns` accepts `group_id` and `traffic_source_id` as JSON numbers | unverified | Create sends numbers. A 400/422 fails the command before any later step. |
+| Campaign `type` `position` is stored and read back | unverified | Verify reads `type`. A wrong value fails create. A missing value is recorded as unverifiable and does not fail. |
+| Campaign `state` `active` is stored and read back | unverified | Same as `type`, for `state`. |
+| `domain_id` is persisted even though it is absent from the documented response | unverified | Verify records domain as unverifiable when the read-back omits it, and as a mismatch when a different id comes back. The command still leaves the campaign in place. |
+| Alias we generate is accepted | unverified | Create sends `cm` plus 12 hex characters. A rejection fails the command. |
+| `POST /streams` accepts the forced redirect: position 1, schema redirect, action `http`, payload `https://www.google.com/`, filter `country` / `accept` / the GEO | unverified | Verify reads that stream. A wrong field fails create. A missing field is unverifiable. |
+| `POST /streams` accepts the default landings stream at position 2 with one offer at share 100 | unverified | Verify reads that stream and its offer. |
+| Stream `state` `active` and `collect_clicks: true` are accepted | unverified | A rejected body fails create. State is then read back the same way as the campaign state. |
+| Filter catalogue contains `country` and action catalogue contains `http` | unverified | Create resolves both before `POST /campaigns`. A missing name fails create and does not post the campaign. |
+| `GET /campaigns/{id}/streams` returns both streams in position order | unverified | Verify checks the count, the positions, and that the forced stream is before the fallback. |
+| `PUT /streams/{id}` with `offers` replaces the set and the shares | unverified | The sequence adds an offer, pushes, reads the stream back, removes it, pushes, and reads again. A body the tracker did not keep leaves the draft dirty and fails the command. |
+| A removed offer can be brought back and the link id is matched by offer id | unverified | Bring back runs after the second push, then pin and cancel run on that link, then fetch reads the stream again. |
+| Pin is local and fetch does not require the tracker to store pins | unverified | Pin runs after bring back. The following fetch must succeed without the tracker echoing `pinned`. |
+| Cancel restores the last local snapshot and does not call the tracker | unverified | Cancel is in the sequence. A live run that still succeeds after cancel shows the local restore did not need a remote read. |
+| The tracker has no ETag and no lock | unverified | Not something smoke-real can prove. Two clients can still race. See `docs/decisions/007-local-concurrency.md`. |
+| Empty offer list, pinned share 0, and a share sum other than 100 | unverified | smoke-real does not send those bodies. The local rules are in `docs/decisions/008-push-share-rules.md`. |
+
 ## Errors from the tracker
 
 Documented response codes include 400, 401, 402, 404, 406, 500. Timeout is ours (10 seconds). Mapping to our HTTP errors is in `architecture.md`. A 401 in real mode is reported as `keitaro_unavailable` with the message "Keitaro rejected the API key" and without the key.

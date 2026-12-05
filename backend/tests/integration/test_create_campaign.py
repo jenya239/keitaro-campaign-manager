@@ -5,12 +5,21 @@ from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 from sqlalchemy import Engine, text
 
 from app.config import Settings
+from app.db import wipe_tables
 from app.integrations.keitaro.fake import FakeKeitaroGateway
-from app.integrations.keitaro.models import Domain, Group, RemoteCampaign, TrafficSource
+from app.integrations.keitaro.models import (
+    Domain,
+    Group,
+    RemoteCampaign,
+    RemoteStream,
+    TrafficSource,
+)
 from app.main import create_app
+from app.services.create_campaign import CreateCampaignService
 
 pytestmark = pytest.mark.usefixtures("engine")
 
@@ -31,12 +40,7 @@ def api(database_url: str, engine: Engine) -> Iterator[tuple[TestClient, FakeKei
         yield client, gateway
     application.state.engine.dispose()
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE TABLE offer_links, stream_mirrors, sync_operations, "
-                "campaign_mirrors RESTART IDENTITY CASCADE"
-            )
-        )
+        wipe_tables(connection)
 
 
 def _body(**overrides: object) -> dict[str, object]:
@@ -64,12 +68,7 @@ def prefixed_api(
         yield client, gateway
     application.state.engine.dispose()
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE TABLE offer_links, stream_mirrors, sync_operations, "
-                "campaign_mirrors RESTART IDENTITY CASCADE"
-            )
-        )
+        wipe_tables(connection)
 
 
 def test_create_validation(api: tuple[TestClient, FakeKeitaroGateway], engine: Engine) -> None:
@@ -341,6 +340,142 @@ def test_verify_mismatch_keeps_the_remote_campaign(
     assert gateway.get_campaign(520).name == "Harbor lane"
     assert gateway.call_count("DELETE", "/") == 0
     assert len(gateway.list_streams(520)) == 2
+
+
+def test_omitted_read_back_fields_are_unverifiable(
+    api: tuple[TestClient, FakeKeitaroGateway],
+) -> None:
+    client, gateway = api
+    original_campaign = gateway.get_campaign
+    original_streams = gateway.list_streams
+
+    def campaign(campaign_id: int) -> RemoteCampaign:
+        return replace(
+            original_campaign(campaign_id),
+            campaign_type=None,
+            state=None,
+            domain_id=None,
+        )
+
+    def streams(campaign_id: int) -> list[RemoteStream]:
+        return [
+            replace(item, position=None, state=None, filters=None)
+            for item in original_streams(campaign_id)
+        ]
+
+    gateway.get_campaign = campaign  # type: ignore[method-assign]
+    gateway.list_streams = streams  # type: ignore[method-assign]
+    response = client.post("/api/campaigns", json=_body(name="Omitted fields"))
+    assert response.status_code == 201
+    assert response.json()["operation"]["unverifiable"] == [
+        "rotation type",
+        "campaign state",
+        "domain",
+        "filtered stream position",
+        "filtered stream state",
+        "country filter",
+        "fallback stream position",
+        "fallback stream state",
+    ]
+    assert response.json()["campaign"]["status"] == "ready"
+
+
+@pytest.mark.parametrize(
+    ("mutate", "problem"),
+    [
+        ("rotation", "rotation type"),
+        ("campaign_state", "campaign state"),
+        ("position", "filtered stream position"),
+        ("order", "stream order"),
+        ("country", "country filter"),
+        ("domain", "domain"),
+        ("extra", "stream count"),
+        ("fallback_state", "fallback stream state"),
+    ],
+)
+def test_wrong_read_back_is_a_mismatch(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    mutate: str,
+    problem: str,
+) -> None:
+    client, gateway = api
+    original_campaign = gateway.get_campaign
+    original_streams = gateway.list_streams
+
+    def campaign(campaign_id: int) -> RemoteCampaign:
+        remote = original_campaign(campaign_id)
+        if mutate == "rotation":
+            return replace(remote, campaign_type="weight")
+        if mutate == "campaign_state":
+            return replace(remote, state="disabled")
+        if mutate == "domain":
+            return replace(remote, domain_id=99)
+        return remote
+
+    def streams(campaign_id: int) -> list[RemoteStream]:
+        rows = list(original_streams(campaign_id))
+        if len(rows) < 2:
+            return rows
+        if mutate == "position":
+            rows[0] = replace(rows[0], position=9)
+        elif mutate == "order":
+            rows[0] = replace(rows[0], position=2)
+            rows[1] = replace(rows[1], position=1)
+        elif mutate == "country":
+            assert rows[0].filters is not None
+            rows[0] = replace(rows[0], filters=(replace(rows[0].filters[0], payload=("NZ",)),))
+        elif mutate == "extra":
+            rows.append(replace(rows[1], id=999, name="Extra", stream_type="regular", position=3))
+        elif mutate == "fallback_state":
+            rows[1] = replace(rows[1], state="disabled")
+        return rows
+
+    gateway.get_campaign = campaign  # type: ignore[method-assign]
+    gateway.list_streams = streams  # type: ignore[method-assign]
+    response = client.post("/api/campaigns", json=_body(name=f"Wrong {mutate}"))
+    assert response.status_code == 502, mutate
+    assert problem in response.json()["error"]["details"]["problems"]
+    assert response.json()["campaign"]["status"] == "needs_attention"
+
+
+def test_same_key_rejects_a_different_payload(
+    api: tuple[TestClient, FakeKeitaroGateway],
+) -> None:
+    client, gateway = api
+    headers = {"Idempotency-Key": "same-key"}
+    first = client.post("/api/campaigns", json=_body(name="Harbor lane"), headers=headers)
+    assert first.status_code == 201
+    second = client.post("/api/campaigns", json=_body(name="Other lane"), headers=headers)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "idempotency_conflict"
+    assert gateway.call_count("POST", "/campaigns") == 1
+
+
+def test_lost_journal_commit_does_not_create_a_second_campaign(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    engine: Engine,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    client, gateway = api
+    original = CreateCampaignService._succeed
+
+    def lost(self: CreateCampaignService, operation_id: object, name: str, result: object) -> None:
+        if name == "create_campaign":
+            raise RuntimeError("journal commit lost")
+        original(self, operation_id, name, result)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(CreateCampaignService, "_succeed", lost)
+    with pytest.raises(RuntimeError, match="journal commit lost"):
+        client.post("/api/campaigns", json=_body(), headers={"Idempotency-Key": "lost-journal"})
+    monkeypatch.setattr(CreateCampaignService, "_succeed", original)
+    with engine.connect() as connection:
+        operation_id = connection.execute(
+            text("select id::text from sync_operations where idempotency_key = 'lost-journal'")
+        ).scalar_one()
+    resumed = client.post(f"/api/operations/{operation_id}/resume")
+    assert resumed.status_code == 200
+    assert gateway.call_count("POST", "/campaigns") == 1
+    assert resumed.json()["campaign"]["status"] == "ready"
 
 
 def _assert_call_order(gateway: FakeKeitaroGateway) -> None:

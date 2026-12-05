@@ -9,11 +9,14 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.domain.dirty import is_dirty
 from app.domain.fingerprint import remote_fingerprint
+from app.domain.names import name_has_prefix
 from app.domain.reconcile import LinkStatus, LocalLink, RemoteOffer, reconcile_links
 from app.integrations.keitaro.errors import KeitaroError, KeitaroNotFound
 from app.integrations.keitaro.models import RemoteCampaign, RemoteStream
 from app.integrations.keitaro.protocol import KeitaroGateway
+from app.persistence.locks import advisory_lock, session_engine
 from app.persistence.orm import CampaignMirror, OfferLink, StreamMirror
+from app.persistence.version import bump_version
 from app.services.errors import ServiceError, translate_keitaro
 
 _TYPES = frozenset({"forced", "regular", "default"})
@@ -21,9 +24,16 @@ _SCHEMAS = frozenset({"redirect", "landings", "action"})
 
 
 class ReconcileService:
-    def __init__(self, sessions: sessionmaker[Session], gateway: KeitaroGateway) -> None:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        gateway: KeitaroGateway,
+        *,
+        protected_prefix: str = "",
+    ) -> None:
         self._sessions = sessions
         self._gateway = gateway
+        self._protected_prefix = protected_prefix
 
     def open_existing(self, keitaro_campaign_id: int) -> uuid.UUID:
         if keitaro_campaign_id <= 0:
@@ -32,6 +42,7 @@ class ReconcileService:
         if found is not None and found[1] == "ready":
             return found[0]
         remote = self._read_campaign(keitaro_campaign_id)
+        self._require_prefix(remote.name)
         if found is None:
             self._insert(remote)
             found = self._find(keitaro_campaign_id)
@@ -47,6 +58,11 @@ class ReconcileService:
         return found[0]
 
     def fetch(self, campaign_id: uuid.UUID, *, remote: RemoteCampaign | None = None) -> None:
+        engine = session_engine(self._sessions.kw.get("bind"))
+        with advisory_lock(engine, "campaign", str(campaign_id), block=False):
+            self._fetch_locked(campaign_id, remote=remote)
+
+    def _fetch_locked(self, campaign_id: uuid.UUID, *, remote: RemoteCampaign | None) -> None:
         keitaro_id, dirty = self._guard_local(campaign_id)
         if dirty:
             raise ServiceError(
@@ -55,6 +71,7 @@ class ReconcileService:
                 409,
                 details={"campaign_id": str(campaign_id)},
             )
+        self._require_prefix(self._local_name(campaign_id))
         if remote is None or remote.id != keitaro_id:
             remote = self._read_campaign(keitaro_id)
         try:
@@ -64,6 +81,22 @@ class ReconcileService:
         self._validate(streams)
         names = self._names(streams)
         self._write(campaign_id, remote, streams, names)
+
+    def _require_prefix(self, name: str) -> None:
+        if name_has_prefix(name, self._protected_prefix):
+            return
+        raise ServiceError(
+            "prefix_required",
+            "Real mode only changes campaigns whose names start with the configured prefix.",
+            409,
+        )
+
+    def _local_name(self, campaign_id: uuid.UUID) -> str:
+        with self._sessions() as session:
+            campaign = session.get(CampaignMirror, campaign_id)
+            if campaign is None:
+                raise ServiceError("not_found", "Campaign was not found.", 404)
+            return campaign.name
 
     def _guard_local(self, campaign_id: uuid.UUID) -> tuple[int, bool]:
         with self._sessions() as session:
@@ -109,6 +142,7 @@ class ReconcileService:
             for item in streams:
                 _upsert_stream(session, campaign, item, names)
             campaign.status = "ready"
+            bump_version(session, campaign.id, campaign.version)
             session.commit()
 
     def _read_campaign(self, keitaro_campaign_id: int) -> RemoteCampaign:
@@ -235,7 +269,7 @@ def _upsert_stream(
             campaign_id=campaign.id,
             keitaro_stream_id=remote.id,
             name=remote.name,
-            position=remote.position,
+            position=0 if remote.position is None else remote.position,
             stream_type=remote.stream_type,
             schema_name=remote.schema_name,
             action_type=remote.action_type,
@@ -249,7 +283,7 @@ def _upsert_stream(
         session.flush()
     else:
         stream.name = remote.name
-        stream.position = remote.position
+        stream.position = 0 if remote.position is None else remote.position
         stream.stream_type = remote.stream_type
         stream.schema_name = remote.schema_name
         stream.action_type = remote.action_type
@@ -341,7 +375,7 @@ def _snapshot(links: list[LocalLink]) -> list[dict[str, object]]:
 
 def _filters(remote: RemoteStream) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for item in remote.filters:
+    for item in remote.filters or ():
         row: dict[str, object] = {
             "name": item.name,
             "mode": item.mode,

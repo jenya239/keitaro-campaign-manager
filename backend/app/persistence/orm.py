@@ -41,6 +41,7 @@ class CampaignMirror(Base):
     traffic_source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     alias: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     status: Mapped[str] = mapped_column(String(32), default="partial")
+    version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -139,6 +140,7 @@ class SyncOperation(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     kind: Mapped[str] = mapped_column(String(32))
     idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64), default="")
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("campaign_mirrors.id", ondelete="SET NULL"), nullable=True
     )

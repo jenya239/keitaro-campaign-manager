@@ -1,5 +1,12 @@
 from app.domain.editor import EditorLink
-from app.domain.push import ReturnedOffer, apply_push_response, offers_match, offers_to_send
+from app.domain.push import (
+    ReturnedOffer,
+    SentOffer,
+    apply_push_response,
+    offers_match,
+    offers_to_send,
+    share_push_problem,
+)
 
 
 def _link(
@@ -129,3 +136,21 @@ def test_response_assigns_ids_and_clears_removed() -> None:
     assert result[104].sync_state == "synced"
     assert result[104].keitaro_link_id == 71050
     assert result[104].creation_order == 4
+
+
+def test_share_rules_reject_empty_and_a_sum_other_than_100() -> None:
+    assert share_push_problem([]) == "empty"
+    assert share_push_problem([SentOffer(101, 40, "active"), SentOffer(102, 40, "active")]) == "sum"
+    assert (
+        share_push_problem(
+            [
+                SentOffer(101, 0, "active"),
+                SentOffer(102, 50, "active"),
+                SentOffer(103, 50, "active"),
+            ]
+        )
+        is None
+    )
+    assert (
+        share_push_problem([SentOffer(101, 100, "active"), SentOffer(102, 0, "disabled")]) is None
+    )

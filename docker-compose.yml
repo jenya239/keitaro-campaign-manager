@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: campaigns
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d campaigns"]
       interval: 2s
@@ -23,14 +23,14 @@ services:
       KEITARO_URL: ""
       KEITARO_API_KEY: ""
       CAMPAIGN_NAME_PREFIX: ""
-      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      CORS_ORIGINS: http://127.0.0.1:5173,http://localhost:5173
       LOG_LEVEL: INFO
       SEED_DEMO: "true"
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test:
         [
@@ -49,7 +49,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
 
 volumes:
   pgdata:

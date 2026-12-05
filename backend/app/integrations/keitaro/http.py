@@ -165,23 +165,27 @@ class HttpxKeitaroGateway:
         logger.info("keitaro %s %s -> %s", method, path, response.status_code)
         if response.status_code >= 400:
             self._raise(response)
-        return cast(object, response.json())
+        return _json_body(response)
 
     def _raise(self, response: httpx.Response) -> None:
         status = response.status_code
         if status == 404:
             raise KeitaroNotFound()
         if status in {400, 406, 409, 422}:
-            raise KeitaroRejected(self._safe_detail(response), status_code=status)
+            raise KeitaroRejected("Keitaro rejected the request.", status_code=status)
         if status in {401, 403}:
             raise KeitaroUnavailable("Keitaro rejected the API key.", status_code=status)
         raise KeitaroUnavailable(f"Keitaro returned HTTP {status}.", status_code=status)
 
-    def _safe_detail(self, response: httpx.Response) -> str:
-        text = response.text[:200].replace("\n", " ")
-        if self._api_key:
-            text = text.replace(self._api_key, "[redacted]")
-        return text or f"Keitaro rejected the request ({response.status_code})."
+
+def _json_body(response: httpx.Response) -> object:
+    media = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media and media not in {"application/json", "application/problem+json"}:
+        raise KeitaroRejected("Keitaro returned a response that was not JSON.")
+    try:
+        return cast(object, response.json())
+    except ValueError:
+        raise KeitaroRejected("Keitaro returned a response that was not JSON.") from None
 
 
 def _filter_body(item: FilterWrite) -> dict[str, object]:

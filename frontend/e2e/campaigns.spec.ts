@@ -26,6 +26,34 @@ test("shows an empty mirror, then opens the seeded demo", async ({ page }) => {
   await page.screenshot({ path: "../demo/editor.png", fullPage: true });
 });
 
+test("reuses the idempotency key when the create response is lost", async ({ page }) => {
+  const keys: string[] = [];
+  await page.route("**/api/campaigns", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    const key = route.request().headers()["idempotency-key"] ?? "";
+    keys.push(key);
+    if (keys.length === 1) {
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Name").fill("Retry lane");
+  await page.getByLabel("Country GEO").fill("AU");
+  await page.getByLabel("Offer id").fill("101");
+  await page.getByRole("button", { name: "Create campaign" }).click();
+  await expect(page.getByText("The API could not be reached.")).toBeVisible();
+  await page.getByRole("button", { name: "Create campaign" }).click();
+  await expect(page.getByRole("heading", { name: "Retry lane" })).toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[0]?.length).toBeGreaterThan(0);
+});
+
 test("creates a campaign with a filtered redirect and a fallback offer", async ({ page }) => {
   await page.goto("/campaigns/new");
   await expect(page.getByRole("heading", { name: "Create campaign" })).toBeVisible();

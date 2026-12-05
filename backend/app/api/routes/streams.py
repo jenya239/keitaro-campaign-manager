@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.deps import get_settings
 from app.api.present import campaign_view
-from app.api.routes.campaigns import get_gateway, get_sessions
+from app.api.routes.campaigns import _protected_prefix, get_gateway, get_sessions
 from app.api.schemas import AddOfferBody
+from app.config import Settings
 from app.integrations.keitaro.protocol import KeitaroGateway
 from app.services.editor import EditorService
 from app.services.publish import PublishService
@@ -18,8 +20,9 @@ router = APIRouter(tags=["streams"])
 def get_publish(
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
     gateway: Annotated[KeitaroGateway, Depends(get_gateway)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> PublishService:
-    return PublishService(sessions, gateway)
+    return PublishService(sessions, gateway, protected_prefix=_protected_prefix(settings))
 
 
 def get_editor(

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.config import Settings
+from app.db import wipe_tables
 from app.integrations.keitaro.fake import FakeKeitaroGateway
 from app.integrations.keitaro.models import OfferLinkWrite, RemoteOfferLink
 from app.main import create_app
@@ -30,12 +31,7 @@ def api(database_url: str, engine: Engine) -> Iterator[tuple[TestClient, FakeKei
         yield client, gateway
     application.state.engine.dispose()
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE TABLE offer_links, stream_mirrors, sync_operations, "
-                "campaign_mirrors RESTART IDENTITY CASCADE"
-            )
-        )
+        wipe_tables(connection)
 
 
 def _open(client: TestClient) -> dict[str, object]:
@@ -187,6 +183,133 @@ def test_push_retry_adopts_matching_remote(api: tuple[TestClient, FakeKeitaroGat
     assert _links(pushed.json())[104]["sync_state"] == "synced"
     remote = {item.offer_id: item for item in gateway.get_stream(8102).offers}
     assert _links(pushed.json())[104]["keitaro_link_id"] == remote[104].id
+
+
+def _diverge_read_back(gateway: FakeKeitaroGateway, offers: list[OfferLinkWrite]) -> None:
+    original = gateway.update_stream_offers
+
+    def wrapped(stream_id: int, body: list[OfferLinkWrite]) -> object:
+        written = original(stream_id, body)
+        gateway.replace_offers_externally(stream_id, offers)
+        return written
+
+    gateway.update_stream_offers = wrapped  # type: ignore[method-assign]
+
+
+@pytest.mark.parametrize(
+    ("offers", "case"),
+    [
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=33, state="active"),
+                OfferLinkWrite(offer_id=103, share=33, state="active"),
+                OfferLinkWrite(offer_id=104, share=34, state="active"),
+                OfferLinkWrite(offer_id=108, share=0, state="active"),
+            ],
+            "extra",
+        ),
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=50, state="active"),
+                OfferLinkWrite(offer_id=103, share=50, state="active"),
+            ],
+            "missing",
+        ),
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=50, state="active"),
+                OfferLinkWrite(offer_id=103, share=25, state="active"),
+                OfferLinkWrite(offer_id=104, share=25, state="active"),
+            ],
+            "changed",
+        ),
+    ],
+)
+def test_push_read_back_mismatch_keeps_the_draft(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    offers: list[OfferLinkWrite],
+    case: str,
+) -> None:
+    client, gateway = api
+    opened = _open(client)
+    stream_id = str(_landings(opened)["id"])
+    added = client.post(f"/api/streams/{stream_id}/offers", json={"offer_id": 104})
+    assert added.status_code == 200
+    removed = client.post(
+        f"/api/streams/{stream_id}/links/{_links(added.json())[102]['id']}/remove"
+    )
+    assert removed.status_code == 200
+    _diverge_read_back(gateway, offers)
+    pushed = client.post(f"/api/streams/{stream_id}/push")
+    assert pushed.status_code == 409, case
+    assert pushed.json()["error"]["code"] == "push_not_confirmed"
+    current = client.get(f"/api/campaigns/{opened['id']}").json()
+    assert _landings(current)["dirty"] is True
+    assert _links(current)[104]["sync_state"] == "pending_add"
+
+
+def test_push_rejects_an_empty_offer_set(
+    api: tuple[TestClient, FakeKeitaroGateway],
+) -> None:
+    client, gateway = api
+    opened = _open(client)
+    stream = _landings(opened)
+    for link in list(stream["links"]):
+        removed = client.post(f"/api/streams/{stream['id']}/links/{link['id']}/remove")
+        assert removed.status_code == 200
+        stream = _landings(removed.json())
+    before = len(gateway.calls)
+    pushed = client.post(f"/api/streams/{stream['id']}/push")
+    assert pushed.status_code == 422
+    assert pushed.json()["error"]["code"] == "invalid_shares"
+    assert "empty" in pushed.json()["error"]["message"]
+    assert len(gateway.calls) == before
+
+
+def test_push_rejects_active_shares_that_do_not_sum_to_100(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    engine: Engine,
+) -> None:
+    client, gateway = api
+    opened = _open(client)
+    stream_id = str(_landings(opened)["id"])
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE offer_links SET share = 10"))
+    before = len(gateway.calls)
+    pushed = client.post(f"/api/streams/{stream_id}/push")
+    assert pushed.status_code == 422
+    assert pushed.json()["error"]["code"] == "invalid_shares"
+    assert len(gateway.calls) == before
+    assert _landings(client.get(f"/api/campaigns/{opened['id']}").json())["dirty"] is True
+
+
+def test_push_allows_a_pinned_zero_share_when_active_shares_sum_to_100(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    engine: Engine,
+) -> None:
+    client, gateway = api
+    opened = _open(client)
+    stream_id = str(_landings(opened)["id"])
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                UPDATE offer_links SET share = 0, pinned = true WHERE offer_id = 101;
+                UPDATE offer_links SET share = 50 WHERE offer_id = 102;
+                UPDATE offer_links SET share = 50 WHERE offer_id = 103;
+                """
+            )
+        )
+    pushed = client.post(f"/api/streams/{stream_id}/push")
+    assert pushed.status_code == 200
+    assert _links(pushed.json())[101]["share"] == 0
+    assert _links(pushed.json())[101]["pinned"] is True
+    remote = gateway.get_stream(8102)
+    assert {(item.offer_id, item.share) for item in remote.offers} == {
+        (101, 0),
+        (102, 50),
+        (103, 50),
+    }
 
 
 def test_cancel_restores_snapshot_without_remote_read(

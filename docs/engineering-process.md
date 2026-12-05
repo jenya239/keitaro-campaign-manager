@@ -75,7 +75,7 @@ Left as they are:
 
 ## What was not verified
 
-Real-Keitaro verification is pending. The HTTP client was not pointed at a live Keitaro, and `make smoke-real` has not been run against one. `group_id` as a JSON number, the `offers` replace semantics of `PUT /streams/{id}`, the filter name `country`, and the action key `http` are marked unconfirmed in the mapping doc. Domain binding is sent as `domain_id` and is recorded as unconfirmed unless a read-back echoes it. The fake does not echo it.
+Real-Keitaro verification is pending. The HTTP client was not pointed at a live Keitaro, and `make smoke-real` has not been run against one. On 2026-12-05 the emulator failed TLS (SSL alert 40) and plain HTTP returned 500. Every property in the mapping doc is unverified, with a note on how smoke-real would confirm it. Domain binding is sent as `domain_id` and is unverifiable unless a read-back echoes it. The fake does not echo it.
 
 ## How did you use AI agents?
 
@@ -83,4 +83,4 @@ Cursor cloud agents built this repository after the design documents. Allocation
 
 ## What would you finish or improve?
 
-Real-Keitaro verification is pending. I would set `KEITARO_URL` and `KEITARO_API_KEY`, run `make smoke-real` (offers, domains, groups, sources), then one create with `SMOKE_CREATE=1`, `SMOKE_OFFER_ID`, and `CAMPAIGN_NAME_PREFIX` set to the required `test_<surname>_` prefix. I would record whether `group_id` as a number, offer replace on `PUT`, the filter name `country`, the action `http`, and `domain_id` on the campaign response match the mapping doc. The script does not delete that campaign. Still out of this MVP: manual share entry, click statistics, trend charts, offer preview, a local offer catalogue, and user accounts. The mutation score is 87.8% (238 killed, 33 equivalent survivors, of 271), and it is not a CI gate. Dark theme, 768 and 1920 widths, and 200% zoom were not checked. This work does not change the repository from private to public.
+Real-Keitaro verification is still the open check. `make smoke-real` with a key, a `test_<surname>_` prefix, and `SMOKE_OFFER_ID` lists counts and then runs create, fetch, add, push, remove, push, bring back, pin, cancel, and fetch on one new campaign. It does not edit other campaigns or delete. The mapping doc says what that run would confirm. Still out of this MVP: manual share entry, click statistics, trend charts, offer preview, a local offer catalogue, and user accounts. The mutation score is 87.8% (238 killed, 33 survived, of 271) and is not a CI gate. Dark theme, 768 and 1920 widths, and 200% zoom were not checked. The repository stays private.

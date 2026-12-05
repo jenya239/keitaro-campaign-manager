@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { ApiError, createCampaign, getHealth, resumeOperation } from "../../api/client";
 import type { Operation } from "../../api/types";
+import { clearOperationKey, operationKey } from "./operationKey";
 
 type Fields = {
   name: string;
@@ -43,12 +44,6 @@ function sentName(typed: string, prefix: string): string {
   return `${marker}${trimmed}`;
 }
 
-function newKey(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `key-${Date.now()}`;
-}
 
 export function CreateCampaign() {
   const navigate = useNavigate();
@@ -135,20 +130,19 @@ export function CreateCampaign() {
       setErrorField("optional");
       return;
     }
+    const body = {
+      name: fields.name.trim(),
+      geo: fields.geo.trim(),
+      offer_id: offerId,
+      ...(domainId === undefined ? {} : { domain_id: domainId }),
+      ...(groupId === undefined ? {} : { group_id: groupId }),
+      ...(sourceId === undefined ? {} : { traffic_source_id: sourceId }),
+    };
     setBusy(true);
     try {
-      const result = await createCampaign(
-        {
-          name: fields.name.trim(),
-          geo: fields.geo.trim(),
-          offer_id: offerId,
-          ...(domainId === undefined ? {} : { domain_id: domainId }),
-          ...(groupId === undefined ? {} : { group_id: groupId }),
-          ...(sourceId === undefined ? {} : { traffic_source_id: sourceId }),
-        },
-        newKey(),
-      );
+      const result = await createCampaign(body, operationKey(body));
       if (result.campaign && result.operation.status === "succeeded") {
+        clearOperationKey();
         navigate(`/campaigns/${result.campaign.id}`);
         return;
       }
@@ -156,6 +150,9 @@ export function CreateCampaign() {
       setError(result.error?.message ?? "The campaign was not created.");
     } catch (reason) {
       if (reason instanceof ApiError) {
+        if (reason.code === "idempotency_conflict") {
+          clearOperationKey();
+        }
         setOperation(reason.operation);
         setError(reason.message);
       } else {
