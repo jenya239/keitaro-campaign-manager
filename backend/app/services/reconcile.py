@@ -235,7 +235,7 @@ def _upsert_stream(
             campaign_id=campaign.id,
             keitaro_stream_id=remote.id,
             name=remote.name,
-            position=remote.position,
+            position=0 if remote.position is None else remote.position,
             stream_type=remote.stream_type,
             schema_name=remote.schema_name,
             action_type=remote.action_type,
@@ -249,7 +249,7 @@ def _upsert_stream(
         session.flush()
     else:
         stream.name = remote.name
-        stream.position = remote.position
+        stream.position = 0 if remote.position is None else remote.position
         stream.stream_type = remote.stream_type
         stream.schema_name = remote.schema_name
         stream.action_type = remote.action_type
@@ -341,7 +341,7 @@ def _snapshot(links: list[LocalLink]) -> list[dict[str, object]]:
 
 def _filters(remote: RemoteStream) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for item in remote.filters:
+    for item in remote.filters or ():
         row: dict[str, object] = {
             "name": item.name,
             "mode": item.mode,

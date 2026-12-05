@@ -10,7 +10,13 @@ from sqlalchemy import Engine, text
 
 from app.config import Settings
 from app.integrations.keitaro.fake import FakeKeitaroGateway
-from app.integrations.keitaro.models import Domain, Group, RemoteCampaign, TrafficSource
+from app.integrations.keitaro.models import (
+    Domain,
+    Group,
+    RemoteCampaign,
+    RemoteStream,
+    TrafficSource,
+)
 from app.main import create_app
 from app.services.create_campaign import CreateCampaignService
 
@@ -343,6 +349,102 @@ def test_verify_mismatch_keeps_the_remote_campaign(
     assert gateway.get_campaign(520).name == "Harbor lane"
     assert gateway.call_count("DELETE", "/") == 0
     assert len(gateway.list_streams(520)) == 2
+
+
+def test_omitted_read_back_fields_are_unverifiable(
+    api: tuple[TestClient, FakeKeitaroGateway],
+) -> None:
+    client, gateway = api
+    original_campaign = gateway.get_campaign
+    original_streams = gateway.list_streams
+
+    def campaign(campaign_id: int) -> RemoteCampaign:
+        return replace(
+            original_campaign(campaign_id),
+            campaign_type=None,
+            state=None,
+            domain_id=None,
+        )
+
+    def streams(campaign_id: int) -> list[RemoteStream]:
+        return [
+            replace(item, position=None, state=None, filters=None)
+            for item in original_streams(campaign_id)
+        ]
+
+    gateway.get_campaign = campaign  # type: ignore[method-assign]
+    gateway.list_streams = streams  # type: ignore[method-assign]
+    response = client.post("/api/campaigns", json=_body(name="Omitted fields"))
+    assert response.status_code == 201
+    assert response.json()["operation"]["unverifiable"] == [
+        "rotation type",
+        "campaign state",
+        "domain",
+        "filtered stream position",
+        "filtered stream state",
+        "country filter",
+        "fallback stream position",
+        "fallback stream state",
+    ]
+    assert response.json()["campaign"]["status"] == "ready"
+
+
+@pytest.mark.parametrize(
+    ("mutate", "problem"),
+    [
+        ("rotation", "rotation type"),
+        ("campaign_state", "campaign state"),
+        ("position", "filtered stream position"),
+        ("order", "stream order"),
+        ("country", "country filter"),
+        ("domain", "domain"),
+        ("extra", "stream count"),
+        ("fallback_state", "fallback stream state"),
+    ],
+)
+def test_wrong_read_back_is_a_mismatch(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    mutate: str,
+    problem: str,
+) -> None:
+    client, gateway = api
+    original_campaign = gateway.get_campaign
+    original_streams = gateway.list_streams
+
+    def campaign(campaign_id: int) -> RemoteCampaign:
+        remote = original_campaign(campaign_id)
+        if mutate == "rotation":
+            return replace(remote, campaign_type="weight")
+        if mutate == "campaign_state":
+            return replace(remote, state="disabled")
+        if mutate == "domain":
+            return replace(remote, domain_id=99)
+        return remote
+
+    def streams(campaign_id: int) -> list[RemoteStream]:
+        rows = list(original_streams(campaign_id))
+        if len(rows) < 2:
+            return rows
+        if mutate == "position":
+            rows[0] = replace(rows[0], position=9)
+        elif mutate == "order":
+            rows[0] = replace(rows[0], position=2)
+            rows[1] = replace(rows[1], position=1)
+        elif mutate == "country":
+            assert rows[0].filters is not None
+            rows[0] = replace(rows[0], filters=(replace(rows[0].filters[0], payload=("NZ",)),))
+        elif mutate == "extra":
+            rows.append(replace(rows[1], id=999, name="Extra", stream_type="regular", position=3))
+        elif mutate == "fallback_state":
+            rows[1] = replace(rows[1], state="disabled")
+        return rows
+
+    gateway.get_campaign = campaign  # type: ignore[method-assign]
+    gateway.list_streams = streams  # type: ignore[method-assign]
+    response = client.post("/api/campaigns", json=_body(name=f"Wrong {mutate}"))
+    assert response.status_code == 502, mutate
+    assert problem in response.json()["error"]["details"]["problems"]
+    assert response.json()["campaign"]["status"] == "needs_attention"
 
 
 def test_same_key_rejects_a_different_payload(

@@ -112,13 +112,25 @@ def _operation_payload(operation: SyncOperation) -> dict[str, object]:
                 "error": step.get("error"),
             }
         )
+    unverifiable = _unverifiable(operation)
     return {
         "id": str(operation.id),
         "kind": operation.kind,
         "status": operation.status,
         "steps": steps,
         "error": operation.error,
+        "unverifiable": unverifiable,
     }
+
+
+def _unverifiable(operation: SyncOperation) -> list[str]:
+    for step in operation.steps:
+        result = step.get("result")
+        if step.get("name") == "verify" and isinstance(result, dict):
+            raw = result.get("unverifiable")
+            if isinstance(raw, list) and all(isinstance(item, str) for item in raw):
+                return list(raw)
+    return []
 
 
 def _error_payload(operation: SyncOperation) -> dict[str, object] | None:

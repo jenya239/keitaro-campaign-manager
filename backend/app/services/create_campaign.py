@@ -24,6 +24,7 @@ from app.integrations.keitaro.models import (
     CampaignWrite,
     FilterWrite,
     OfferLinkWrite,
+    RemoteCampaign,
     RemoteStream,
     StreamWrite,
 )
@@ -342,13 +343,11 @@ class CreateCampaignService:
         campaign_id = int(cast(int, results["create_campaign"]["keitaro_campaign_id"]))
         remote = self._gateway.get_campaign(campaign_id)
         streams = self._gateway.list_streams(campaign_id)
-        problems = _shape_problems(
+        problems, unverifiable = _shape_problems(
             payload,
             bindings,
             results,
-            remote.name,
-            remote.group_id,
-            remote.traffic_source_id,
+            remote,
             streams,
         )
         if problems:
@@ -356,10 +355,10 @@ class CreateCampaignService:
                 "verify_failed",
                 "Verification did not match the requested campaign: " + ", ".join(problems),
                 502,
-                details={"problems": problems},
+                details={"problems": problems, "unverifiable": unverifiable},
                 attention=True,
             )
-        return {"domain_id_echo": remote.domain_id}
+        return {"domain_id_echo": remote.domain_id, "unverifiable": unverifiable}
 
     def _succeed(self, operation_id: uuid.UUID, name: str, result: dict[str, object]) -> None:
         with self._sessions() as session:
@@ -557,18 +556,25 @@ def _shape_problems(
     payload: dict[str, object],
     bindings: dict[str, object],
     results: dict[str, dict[str, object]],
-    name: str,
-    group_id: int | None,
-    traffic_source_id: int | None,
+    remote: RemoteCampaign,
     streams: list[RemoteStream],
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     problems: list[str] = []
-    if name != payload["name"]:
+    unverifiable: list[str] = []
+    if remote.name != payload["name"]:
         problems.append("name")
-    if group_id != bindings["group_id"]:
+    if remote.group_id != bindings["group_id"]:
         problems.append("group")
-    if traffic_source_id != bindings["traffic_source_id"]:
+    if remote.traffic_source_id != bindings["traffic_source_id"]:
         problems.append("traffic source")
+    _expect(remote.campaign_type, "position", "rotation type", problems, unverifiable)
+    _expect(remote.state, "active", "campaign state", problems, unverifiable)
+    if remote.domain_id is None:
+        unverifiable.append("domain")
+    elif remote.domain_id != bindings["domain_id"]:
+        problems.append("domain")
+    if len(streams) != 2:
+        problems.append("stream count")
     by_id = {item.id: item for item in streams}
     forced_id = results["create_filtered_stream"]["keitaro_stream_id"]
     fallback_id = results["create_fallback_stream"]["keitaro_stream_id"]
@@ -578,27 +584,30 @@ def _shape_problems(
     if forced is None:
         problems.append("filtered stream")
     else:
-        if (forced.stream_type, forced.schema_name, forced.position) != ("forced", "redirect", 1):
+        if (forced.stream_type, forced.schema_name) != ("forced", "redirect"):
             problems.append("filtered stream shape")
+        _expect(forced.position, 1, "filtered stream position", problems, unverifiable)
+        _expect(forced.state, "active", "filtered stream state", problems, unverifiable)
         if forced.action_type != "http" or forced.action_payload != GOOGLE:
             problems.append("filtered redirect")
-        country = [
-            item
-            for item in forced.filters
-            if item.name == "country" and item.mode == "accept" and item.payload == (geo,)
-        ]
-        if not country:
-            problems.append("country filter")
+        if forced.filters is None:
+            unverifiable.append("country filter")
+        else:
+            country = [
+                item
+                for item in forced.filters
+                if item.name == "country" and item.mode == "accept" and item.payload == (geo,)
+            ]
+            if not country:
+                problems.append("country filter")
     offer_id = int(cast(int, payload["offer_id"]))
     if fallback is None:
         problems.append("fallback stream")
     else:
-        if (fallback.stream_type, fallback.schema_name, fallback.position) != (
-            "default",
-            "landings",
-            2,
-        ):
+        if (fallback.stream_type, fallback.schema_name) != ("default", "landings"):
             problems.append("fallback stream shape")
+        _expect(fallback.position, 2, "fallback stream position", problems, unverifiable)
+        _expect(fallback.state, "active", "fallback stream state", problems, unverifiable)
         matches = [
             item
             for item in fallback.offers
@@ -606,7 +615,28 @@ def _shape_problems(
         ]
         if len(matches) != 1:
             problems.append("fallback offer")
-    return problems
+    if (
+        forced is not None
+        and fallback is not None
+        and forced.position is not None
+        and fallback.position is not None
+        and forced.position >= fallback.position
+    ):
+        problems.append("stream order")
+    return problems, unverifiable
+
+
+def _expect(
+    actual: object,
+    expected: object,
+    label: str,
+    problems: list[str],
+    unverifiable: list[str],
+) -> None:
+    if actual is None:
+        unverifiable.append(label)
+    elif actual != expected:
+        problems.append(label)
 
 
 def _step_result(operation: SyncOperation, name: str) -> dict[str, object]:

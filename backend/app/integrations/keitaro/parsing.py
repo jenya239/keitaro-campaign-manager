@@ -52,6 +52,15 @@ def optional_int(body: dict[str, object], field: str) -> int | None:
     return value
 
 
+def optional_text(body: dict[str, object], field: str) -> str | None:
+    if field not in body or body[field] is None:
+        return None
+    value = body[field]
+    if isinstance(value, str):
+        return value
+    return None
+
+
 def required_str(body: dict[str, object], field: str, default: str = "") -> str:
     value = body.get(field, default)
     if value is None:
@@ -122,8 +131,8 @@ def parse_campaign(value: object) -> RemoteCampaign:
         alias=required_str(body, "alias"),
         group_id=optional_int(body, "group_id"),
         traffic_source_id=optional_int(body, "traffic_source_id"),
-        campaign_type=required_str(body, "type", "position") or "position",
-        state=required_str(body, "state", "active") or "active",
+        campaign_type=optional_text(body, "type"),
+        state=optional_text(body, "state"),
         domain_id=optional_int(body, "domain_id"),
     )
 
@@ -148,17 +157,22 @@ def parse_payload(value: object) -> tuple[str, ...]:
 
 def parse_stream(value: object) -> RemoteStream:
     body = as_object(value, what="stream")
-    filters: list[RemoteFilter] = []
-    for item in as_list(body.get("filters", []), what="filters"):
-        raw = as_object(item, what="filter")
-        filters.append(
-            RemoteFilter(
-                id=optional_int(raw, "id"),
-                name=required_str(raw, "name"),
-                mode=required_str(raw, "mode"),
-                payload=parse_payload(raw.get("payload")),
+    filters: tuple[RemoteFilter, ...] | None
+    if "filters" not in body or body["filters"] is None:
+        filters = None
+    else:
+        parsed_filters: list[RemoteFilter] = []
+        for item in as_list(body["filters"], what="filters"):
+            raw = as_object(item, what="filter")
+            parsed_filters.append(
+                RemoteFilter(
+                    id=optional_int(raw, "id"),
+                    name=required_str(raw, "name"),
+                    mode=required_str(raw, "mode"),
+                    payload=parse_payload(raw.get("payload")),
+                )
             )
-        )
+        filters = tuple(parsed_filters)
     offers: list[RemoteOfferLink] = []
     for item in as_list(body.get("offers", []), what="offers"):
         raw = as_object(item, what="offer link")
@@ -177,10 +191,10 @@ def parse_stream(value: object) -> RemoteStream:
         name=required_str(body, "name"),
         stream_type=required_str(body, "type"),
         schema_name=required_str(body, "schema"),
-        position=optional_int(body, "position") or 0,
+        position=optional_int(body, "position"),
         action_type=required_str(body, "action_type"),
         action_payload=required_str(body, "action_payload"),
-        state=required_str(body, "state", "active") or "active",
-        filters=tuple(filters),
+        state=optional_text(body, "state"),
+        filters=filters,
         offers=tuple(offers),
     )
