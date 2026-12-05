@@ -5,12 +5,14 @@ from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 from sqlalchemy import Engine, text
 
 from app.config import Settings
 from app.integrations.keitaro.fake import FakeKeitaroGateway
 from app.integrations.keitaro.models import Domain, Group, RemoteCampaign, TrafficSource
 from app.main import create_app
+from app.services.create_campaign import CreateCampaignService
 
 pytestmark = pytest.mark.usefixtures("engine")
 
@@ -341,6 +343,46 @@ def test_verify_mismatch_keeps_the_remote_campaign(
     assert gateway.get_campaign(520).name == "Harbor lane"
     assert gateway.call_count("DELETE", "/") == 0
     assert len(gateway.list_streams(520)) == 2
+
+
+def test_same_key_rejects_a_different_payload(
+    api: tuple[TestClient, FakeKeitaroGateway],
+) -> None:
+    client, gateway = api
+    headers = {"Idempotency-Key": "same-key"}
+    first = client.post("/api/campaigns", json=_body(name="Harbor lane"), headers=headers)
+    assert first.status_code == 201
+    second = client.post("/api/campaigns", json=_body(name="Other lane"), headers=headers)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "idempotency_conflict"
+    assert gateway.call_count("POST", "/campaigns") == 1
+
+
+def test_lost_journal_commit_does_not_create_a_second_campaign(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    engine: Engine,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    client, gateway = api
+    original = CreateCampaignService._succeed
+
+    def lost(self: CreateCampaignService, operation_id: object, name: str, result: object) -> None:
+        if name == "create_campaign":
+            raise RuntimeError("journal commit lost")
+        original(self, operation_id, name, result)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(CreateCampaignService, "_succeed", lost)
+    with pytest.raises(RuntimeError, match="journal commit lost"):
+        client.post("/api/campaigns", json=_body(), headers={"Idempotency-Key": "lost-journal"})
+    monkeypatch.setattr(CreateCampaignService, "_succeed", original)
+    with engine.connect() as connection:
+        operation_id = connection.execute(
+            text("select id::text from sync_operations where idempotency_key = 'lost-journal'")
+        ).scalar_one()
+    resumed = client.post(f"/api/operations/{operation_id}/resume")
+    assert resumed.status_code == 200
+    assert gateway.call_count("POST", "/campaigns") == 1
+    assert resumed.json()["campaign"]["status"] == "ready"
 
 
 def _assert_call_order(gateway: FakeKeitaroGateway) -> None:

@@ -4,6 +4,8 @@ Remote calls happen outside the database transaction. The journal is committed
 after each step. Nothing is deleted when a later step fails.
 """
 
+import hashlib
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -126,6 +128,7 @@ class CreateCampaignService:
             id=operation_id,
             kind="create_campaign",
             idempotency_key=key,
+            payload_hash=_request_hash(payload),
             status="running",
             steps=[
                 {"name": name, "status": "pending", "result": None, "error": None} for name in STEPS
@@ -143,6 +146,12 @@ class CreateCampaignService:
                 )
                 if existing is None:
                     raise
+                if existing.payload_hash != _request_hash(payload):
+                    raise ServiceError(
+                        "idempotency_conflict",
+                        "This idempotency key was already used for a different request.",
+                        409,
+                    ) from None
                 return existing.id, False
         return operation_id, True
 
@@ -504,6 +513,19 @@ class CreateCampaignService:
 class _HasId(Protocol):
     @property
     def id(self) -> int: ...
+
+
+def _request_hash(payload: dict[str, object]) -> str:
+    material = {
+        "name": payload.get("name"),
+        "geo": payload.get("geo"),
+        "offer_id": payload.get("offer_id"),
+        "domain_id": payload.get("domain_id"),
+        "group_id": payload.get("group_id"),
+        "traffic_source_id": payload.get("traffic_source_id"),
+    }
+    encoded = json.dumps(material, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 def _pick[T: _HasId](items: list[T], requested: object, label: str) -> T:

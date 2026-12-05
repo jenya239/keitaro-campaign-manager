@@ -139,6 +139,7 @@ class SyncOperation(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     kind: Mapped[str] = mapped_column(String(32))
     idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64), default="")
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("campaign_mirrors.id", ondelete="SET NULL"), nullable=True
     )
