@@ -189,6 +189,71 @@ def test_push_retry_adopts_matching_remote(api: tuple[TestClient, FakeKeitaroGat
     assert _links(pushed.json())[104]["keitaro_link_id"] == remote[104].id
 
 
+def _diverge_read_back(
+    gateway: FakeKeitaroGateway, offers: list[OfferLinkWrite]
+) -> None:
+    original = gateway.update_stream_offers
+
+    def wrapped(stream_id: int, body: list[OfferLinkWrite]) -> object:
+        written = original(stream_id, body)
+        gateway.replace_offers_externally(stream_id, offers)
+        return written
+
+    gateway.update_stream_offers = wrapped  # type: ignore[method-assign]
+
+
+@pytest.mark.parametrize(
+    ("offers", "case"),
+    [
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=33, state="active"),
+                OfferLinkWrite(offer_id=103, share=33, state="active"),
+                OfferLinkWrite(offer_id=104, share=34, state="active"),
+                OfferLinkWrite(offer_id=108, share=0, state="active"),
+            ],
+            "extra",
+        ),
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=50, state="active"),
+                OfferLinkWrite(offer_id=103, share=50, state="active"),
+            ],
+            "missing",
+        ),
+        (
+            [
+                OfferLinkWrite(offer_id=101, share=50, state="active"),
+                OfferLinkWrite(offer_id=103, share=25, state="active"),
+                OfferLinkWrite(offer_id=104, share=25, state="active"),
+            ],
+            "changed",
+        ),
+    ],
+)
+def test_push_read_back_mismatch_keeps_the_draft(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    offers: list[OfferLinkWrite],
+    case: str,
+) -> None:
+    client, gateway = api
+    opened = _open(client)
+    stream_id = str(_landings(opened)["id"])
+    added = client.post(f"/api/streams/{stream_id}/offers", json={"offer_id": 104})
+    assert added.status_code == 200
+    removed = client.post(
+        f"/api/streams/{stream_id}/links/{_links(added.json())[102]['id']}/remove"
+    )
+    assert removed.status_code == 200
+    _diverge_read_back(gateway, offers)
+    pushed = client.post(f"/api/streams/{stream_id}/push")
+    assert pushed.status_code == 409, case
+    assert pushed.json()["error"]["code"] == "push_not_confirmed"
+    current = client.get(f"/api/campaigns/{opened['id']}").json()
+    assert _landings(current)["dirty"] is True
+    assert _links(current)[104]["sync_state"] == "pending_add"
+
+
 def test_cancel_restores_snapshot_without_remote_read(
     api: tuple[TestClient, FakeKeitaroGateway],
 ) -> None:

@@ -67,11 +67,27 @@ class PublishService:
             self._store(stream_id, applied, fingerprint)
             return view.campaign_id
         try:
-            written = self._gateway.update_stream_offers(view.remote_id, _writes(intended))
+            self._gateway.update_stream_offers(view.remote_id, _writes(intended))
+            confirmed = self._gateway.get_stream(view.remote_id)
         except KeitaroError as exc:
             raise translate_keitaro(exc) from exc
-        applied = apply_push_response(view.links, _returned(written))
-        self._store(stream_id, applied, _fingerprint(written))
+        confirmed_rows = _returned(confirmed)
+        if not offers_match(confirmed_rows, intended):
+            raise ServiceError(
+                "push_not_confirmed",
+                "Keitaro did not keep the offer set that was sent. The local draft was kept.",
+                409,
+                details={
+                    "campaign_id": str(view.campaign_id),
+                    "intended": [
+                        {"offer_id": item.offer_id, "share": item.share, "state": item.state}
+                        for item in intended
+                    ],
+                    "remote": _remote_projection(confirmed_rows),
+                },
+            )
+        applied = apply_push_response(view.links, confirmed_rows)
+        self._store(stream_id, applied, _fingerprint(confirmed))
         return view.campaign_id
 
     def cancel(self, stream_id: uuid.UUID) -> uuid.UUID:
