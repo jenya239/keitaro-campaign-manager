@@ -1,9 +1,9 @@
 FROM python:3.12-slim
 
 WORKDIR /srv
-COPY pyproject.toml ./
+COPY pyproject.toml requirements.txt ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir --no-deps .
 
 COPY alembic.ini ./alembic.ini
 COPY alembic ./alembic

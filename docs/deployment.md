@@ -8,7 +8,9 @@ From a clean checkout:
 docker compose up --build
 ```
 
-This starts Postgres 16, the API on port 8000, and nginx on port 8080. nginx serves the built UI and proxies `/api/` to the API. The API container runs `alembic upgrade head` before uvicorn. `KEITARO_MODE=fake` and `SEED_DEMO=true`, so http://localhost:8080 opens in demo mode with campaign 510 available.
+This starts Postgres 16, the API on port 8000, and nginx on port 8080. Those published ports bind to 127.0.0.1 only. Inside the API container, uvicorn still listens on 0.0.0.0 so nginx on the Compose network can reach it. nginx serves the built UI and proxies `/api/` to the API, so the browser is same-origin and CORS is not involved. The API container runs `alembic upgrade head` before uvicorn. `KEITARO_MODE=fake` and `SEED_DEMO=true`, so http://127.0.0.1:8080 opens in demo mode with campaign 510 available.
+
+`KEITARO_MODE` is the only switch between the fake tracker and a real one. Real mode refuses to start unless `CAMPAIGN_NAME_PREFIX` looks like `test_<surname>_`. The startup log line names the mode, whether a key is present, and the prefix. It does not print the key or the tracker URL.
 
 The frontend waits until `GET /api/health` succeeds. The first request can still be slow while pip and the image build finish; that is the build, not a missing migration.
 
@@ -20,7 +22,8 @@ Requirements: Python 3.12, Node 22, Postgres 16.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e "./backend[dev]"
+.venv/bin/pip install -r backend/requirements.lock
+.venv/bin/pip install -e ./backend --no-deps
 createdb campaigns    # role and password must match DATABASE_URL
 cp .env.example .env
 .venv/bin/alembic -c backend/alembic.ini upgrade head
@@ -59,6 +62,12 @@ PYTHON=.venv/bin/python DATABASE_URL=postgresql+psycopg://app:app@localhost:5432
 ```
 
 The browser suite wipes the mirror at startup. The wipe refuses to run unless the database name ends with `_test`. Create that database before the first run: `CREATE DATABASE campaigns_e2e_test OWNER app;`
+
+## Dependencies
+
+Python pins are `backend/requirements.txt` (the image) and `backend/requirements.lock` (tests, including the dev and mutation tools). Regenerate them with `pip-compile` from `backend/pyproject.toml`. The frontend uses `package-lock.json` and `npm ci`.
+
+`npm audit` reports two findings in React Router 6 (`react-router` high, `react-router-dom` moderate): open redirects via a backslash or a tab in a redirect path, and constructor injection during SSR error hydration. The only fix npm offers is React Router 7.18.7, which is a major upgrade. This app does not use server rendering or `redirect()`, and its navigations are internal paths. The upgrade is deferred rather than forced.
 
 ## Real tracker
 

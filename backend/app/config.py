@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     keitaro_mode: str = "fake"
     keitaro_url: str = ""
     keitaro_api_key: str = ""
-    cors_origins: str = "http://localhost:5173,http://localhost:8080"
+    cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     log_level: str = "INFO"
     keitaro_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     seed_demo: bool = False

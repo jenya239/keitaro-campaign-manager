@@ -16,12 +16,13 @@ class _RedactFilter(logging.Filter):
 
 def configure_logging(level: str) -> None:
     root = logging.getLogger()
-    root.handlers.clear()
-    handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
-    handler.addFilter(_RedactFilter())
-    root.addHandler(handler)
     root.setLevel(level.upper())
+    if not any(getattr(handler, "_kcm", False) for handler in root.handlers):
+        handler = logging.StreamHandler()
+        handler._kcm = True  # type: ignore[attr-defined]
+        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+        handler.addFilter(_RedactFilter())
+        root.addHandler(handler)
     # httpx logs request URLs at INFO. Keep it at WARNING so a query string cannot leak.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)

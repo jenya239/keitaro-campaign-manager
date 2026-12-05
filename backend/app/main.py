@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -15,11 +17,20 @@ from app.logging_config import configure_logging
 from app.services.errors import ServiceError
 from app.services.reconcile import ReconcileService
 
+logger = logging.getLogger("app.startup")
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     current = settings or load_settings()
     check_real_prefix(current)
     configure_logging(current.log_level)
+    mode = current.keitaro_mode.strip().lower()
+    logger.info(
+        "mode=%s key_present=%s prefix=%s",
+        mode,
+        "yes" if current.keitaro_api_key.strip() else "no",
+        current.campaign_name_prefix.strip() or "(none)",
+    )
     app = FastAPI(title="Keitaro campaign manager", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
