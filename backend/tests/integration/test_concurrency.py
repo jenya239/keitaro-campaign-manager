@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.config import Settings
+from app.db import wipe_tables
 from app.integrations.keitaro.fake import FakeKeitaroGateway
 from app.main import create_app
 from app.persistence.orm import CampaignMirror
@@ -33,12 +34,7 @@ def api(engine: Engine) -> Iterator[tuple[TestClient, FakeKeitaroGateway]]:
     with TestClient(application) as client:
         yield client, gateway
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE offer_links, stream_mirrors, sync_operations, "
-                "campaign_mirrors RESTART IDENTITY CASCADE"
-            )
-        )
+        wipe_tables(connection)
     application.state.engine.dispose()
 
 

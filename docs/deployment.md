@@ -43,7 +43,7 @@ The Vite server proxies `/api` to port 8000. Open http://127.0.0.1:5173.
 
 ## Tests
 
-Export `DATABASE_URL` to a database the role can create tables in. Integration tests truncate the mirror tables.
+Export `DATABASE_URL` to a database the role can create tables in. Integration tests wipe the mirror tables only when the database name ends with `_test`.
 
 ```bash
 make lint
@@ -55,10 +55,10 @@ Playwright needs the backend package on `python3` (or set `PYTHON`) and Chromium
 
 ```bash
 cd frontend && npx playwright install chromium
-PYTHON=.venv/bin/python DATABASE_URL=postgresql+psycopg://app:app@localhost:5432/campaigns make e2e
+PYTHON=.venv/bin/python DATABASE_URL=postgresql+psycopg://app:app@localhost:5432/campaigns_e2e_test make e2e
 ```
 
-The browser suite truncates the mirror at startup. Do not point it at a database you need to keep.
+The browser suite wipes the mirror at startup. The wipe refuses to run unless the database name ends with `_test`. Create that database before the first run: `CREATE DATABASE campaigns_e2e_test OWNER app;`
 
 ## Real tracker
 
