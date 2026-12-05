@@ -73,15 +73,16 @@ Python pins are `backend/requirements.txt` (the image) and `backend/requirements
 
 Put `KEITARO_MODE`, `KEITARO_URL`, and `KEITARO_API_KEY` in the backend environment. Leave `SEED_DEMO` false. Do not put the key in the frontend image or in git. `.env` is gitignored. `.env.example` has empty secrets and a commented example of a tracker origin.
 
-`KEITARO_URL` is the origin only. The client appends `/admin_api/v1`. Set `CAMPAIGN_NAME_PREFIX` when new campaigns must start with a fixed prefix, for example `test_ivanov_`. The create form shows that prefix.
+`KEITARO_URL` is the origin only. The client appends `/admin_api/v1`. Real mode requires `CAMPAIGN_NAME_PREFIX` to look like `test_ivanov_`. The create form shows that prefix.
 
 Real-Keitaro verification is pending. Contract tests do not call the URL you configure, and this repository does not record a live run. When a key is available:
 
 ```bash
-KEITARO_MODE=real KEITARO_URL=https://your-tracker.example KEITARO_API_KEY=... make smoke-real
+KEITARO_MODE=real KEITARO_URL=https://your-tracker.example KEITARO_API_KEY=... \
+  CAMPAIGN_NAME_PREFIX=test_ivanov_ SMOKE_OFFER_ID=101 make smoke-real
 ```
 
-That lists offers, domains, groups, and traffic sources and prints no key. Add `SMOKE_CREATE=1 SMOKE_OFFER_ID=<id>` to create one campaign through the same service, with the prefix applied. The script does not delete it. The command is not part of CI.
+The command lists counts, then creates one prefixed campaign and runs fetch, add, push, remove, push, bring back, pin, cancel, and fetch. It prints no key and no response body, it does not edit other campaigns, and it does not delete. It is not part of CI. The property table in `docs/keitaro-api-mapping.md` stays unverified until that command succeeds.
 
 ## What is not deployed
 
