@@ -62,14 +62,12 @@ def optional_text(body: dict[str, object], field: str) -> str | None:
 
 
 def required_str(body: dict[str, object], field: str, default: str = "") -> str:
-    value = body.get(field, default)
-    if value is None:
+    if field not in body or body[field] is None:
         return default
+    value = body[field]
     if isinstance(value, str):
         return value
-    if isinstance(value, dict):
-        return json.dumps(value, sort_keys=True)
-    return str(value)
+    raise KeitaroRejected(f"Keitaro response field {field} was not text.")
 
 
 def parse_offer(value: object) -> Offer:

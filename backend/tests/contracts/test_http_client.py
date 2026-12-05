@@ -1,9 +1,11 @@
 """The HTTP client builds Admin API requests. Responses are prepared fixtures."""
 
 import json
+import logging
 
 import httpx
 import pytest
+from pytest import LogCaptureFixture
 
 from app.integrations.keitaro.errors import KeitaroNotFound, KeitaroRejected, KeitaroUnavailable
 from app.integrations.keitaro.http import HttpxKeitaroGateway
@@ -226,7 +228,47 @@ def test_rejected_body_does_not_keep_the_api_key() -> None:
             CampaignWrite(alias="x", name="n", group_id=1, traffic_source_id=1, domain_id=1)
         )
     assert secret not in str(caught.value)
-    assert "[redacted]" in str(caught.value)
+    assert "bad alias" not in str(caught.value)
+
+
+def test_invalid_json_is_a_typed_error_and_is_not_logged(caplog: LogCaptureFixture) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=b'{"not": "closed"',
+            headers={"content-type": "application/json", "X-Trace": "trace-secret"},
+        )
+
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(KeitaroRejected) as caught:
+            gateway(httpx.MockTransport(handler)).get_campaign(1)
+    assert "closed" not in str(caught.value)
+    assert "trace-secret" not in caplog.text
+    assert "closed" not in caplog.text
+    assert API_KEY not in caplog.text
+
+
+def test_wrong_content_type_is_a_typed_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=b"<html>secret-page</html>",
+            headers={"content-type": "text/html"},
+        )
+
+    with pytest.raises(KeitaroRejected) as caught:
+        gateway(httpx.MockTransport(handler)).get_campaign(1)
+    assert "secret-page" not in str(caught.value)
+
+
+def test_unexpected_campaign_shape_is_a_typed_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": 1, "name": {"secret": "nested"}})
+
+    with pytest.raises(KeitaroRejected) as caught:
+        gateway(httpx.MockTransport(handler)).get_campaign(1)
+    assert "nested" not in str(caught.value)
+    assert "secret" not in str(caught.value)
 
 
 def test_timeout_is_unavailable() -> None:
