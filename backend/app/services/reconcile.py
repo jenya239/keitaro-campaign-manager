@@ -143,7 +143,6 @@ class ReconcileService:
                 _upsert_stream(session, campaign, item, names)
             campaign.status = "ready"
             bump_version(session, campaign.id, campaign.version)
-            campaign.version += 1
             session.commit()
 
     def _read_campaign(self, keitaro_campaign_id: int) -> RemoteCampaign:

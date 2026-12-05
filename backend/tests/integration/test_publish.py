@@ -185,9 +185,7 @@ def test_push_retry_adopts_matching_remote(api: tuple[TestClient, FakeKeitaroGat
     assert _links(pushed.json())[104]["keitaro_link_id"] == remote[104].id
 
 
-def _diverge_read_back(
-    gateway: FakeKeitaroGateway, offers: list[OfferLinkWrite]
-) -> None:
+def _diverge_read_back(gateway: FakeKeitaroGateway, offers: list[OfferLinkWrite]) -> None:
     original = gateway.update_stream_offers
 
     def wrapped(stream_id: int, body: list[OfferLinkWrite]) -> object:

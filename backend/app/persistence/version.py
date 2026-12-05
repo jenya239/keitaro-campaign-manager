@@ -27,3 +27,6 @@ def bump_version(session: Session, campaign_id: uuid.UUID, expected: int) -> Non
             409,
             details={"campaign_id": str(campaign_id)},
         )
+    campaign = session.get(CampaignMirror, campaign_id)
+    if campaign is not None:
+        session.expire(campaign, ["version"])

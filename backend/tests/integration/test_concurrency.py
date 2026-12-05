@@ -56,6 +56,28 @@ def test_stale_version_is_rejected(api: tuple[TestClient, FakeKeitaroGateway]) -
     assert caught.value.code == "stale"
 
 
+def test_one_edit_bumps_the_version_by_one(
+    api: tuple[TestClient, FakeKeitaroGateway],
+    engine: Engine,
+) -> None:
+    client, gateway = api
+    opened = client.post("/api/campaigns/open", json={"keitaro_campaign_id": 510})
+    campaign_id = opened.json()["id"]
+    stream_id = uuid.UUID(opened.json()["streams"][1]["id"])
+    with engine.connect() as connection:
+        before = connection.execute(
+            text("select version from campaign_mirrors where id = :id"),
+            {"id": campaign_id},
+        ).scalar_one()
+    EditorService(client.app.state.sessions, gateway).add(stream_id, 104)
+    with engine.connect() as connection:
+        after = connection.execute(
+            text("select version from campaign_mirrors where id = :id"),
+            {"id": campaign_id},
+        ).scalar_one()
+    assert after == before + 1
+
+
 def test_parallel_resume_creates_one_campaign(
     api: tuple[TestClient, FakeKeitaroGateway],
     engine: Engine,

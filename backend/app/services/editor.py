@@ -304,7 +304,6 @@ def _save(
     stream.snapshot = [_snapshot_row(item) for item in snapshot]
     flag_modified(stream, "snapshot")
     bump_version(session, stream.campaign_id, stream.campaign.version)
-    stream.campaign.version += 1
 
 
 def _new_row(stream_id: uuid.UUID, item: EditorLink) -> OfferLink:

@@ -11,6 +11,7 @@ def test_demo_controls_are_hidden_outside_fake_mode(database_url: str) -> None:
             keitaro_mode="real",
             keitaro_url="",
             keitaro_api_key="",
+            campaign_name_prefix="test_ivanov_",
             seed_demo=False,
         )
     )
