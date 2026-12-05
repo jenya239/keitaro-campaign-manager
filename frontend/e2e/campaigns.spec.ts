@@ -46,7 +46,7 @@ test("reuses the idempotency key when the create response is lost", async ({ pag
   await page.getByLabel("Country GEO").fill("AU");
   await page.getByLabel("Offer id").fill("101");
   await page.getByRole("button", { name: "Create campaign" }).click();
-  await expect(page.getByText("Could not create the campaign.")).toBeVisible();
+  await expect(page.getByText("The API could not be reached.")).toBeVisible();
   await page.getByRole("button", { name: "Create campaign" }).click();
   await expect(page.getByRole("heading", { name: "Retry lane" })).toBeVisible();
   expect(keys).toHaveLength(2);
