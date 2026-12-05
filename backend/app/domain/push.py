@@ -41,6 +41,23 @@ def offers_to_send(links: Sequence[EditorLink]) -> list[SentOffer]:
     ]
 
 
+def share_push_problem(intended: Sequence[SentOffer]) -> str | None:
+    """Local rule for a push body. None means the body may be sent.
+
+    An empty body would wipe the stream. Active shares are sent as written, so
+    a sum other than 100 is rejected rather than hoping the tracker rescales.
+    A pinned share of 0 is allowed when the active shares still sum to 100.
+    Disabled shares are not part of that sum. None of this is confirmed live.
+    """
+
+    if not intended:
+        return "empty"
+    active = [item.share for item in intended if item.state == "active"]
+    if sum(active) != 100:
+        return "sum"
+    return None
+
+
 def offers_match(remote: Sequence[ReturnedOffer], intended: Sequence[SentOffer]) -> bool:
     return _pairs(remote) == _pairs(intended)
 
